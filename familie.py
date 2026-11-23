@@ -25,10 +25,14 @@ STANDARD = {
     "personen": ["Tobi", "Julia"],
     "kuerzel": {"T": "Tobi", "J": "Julia"},
     "kinder": [
-        {"name": "Noam", "einrichtung": "Schule/Hort", "plan": {"Mo": {"bis": "15:00", "wer": "Julia"}, "Di": {"bis": "15:00", "wer": "Julia"}, "Mi": {"bis": "15:00", "wer": "Julia"}, "Do": {"bis": "15:00", "wer": "Julia"}, "Fr": {"bis": "13:00", "wer": "Tobi"}}},
-        {"name": "Ella", "einrichtung": "Kita", "plan": {"Mo": {"bis": "14:30", "wer": "Tobi"}, "Di": {"bis": "14:30", "wer": "Tobi"}, "Mi": {"bis": "14:30", "wer": "Tobi"}, "Do": {"bis": "14:30", "wer": "Tobi"}, "Fr": {"bis": "14:30", "wer": "Julia"}}},
+        # Platzhalter, passend zum Stundenplan (Tobi frei: Di ab 10:50, Do ab 12:40, Fr ganz) – auf der Handy-Seite anpassen
+        {"name": "Noam", "einrichtung": "Schule/Hort", "plan": {"Mo": {"bis": "15:00", "wer": "Julia"}, "Di": {"bis": "15:00", "wer": "Tobi"}, "Mi": {"bis": "15:00", "wer": "Julia"}, "Do": {"bis": "15:00", "wer": "Tobi"}, "Fr": {"bis": "13:00", "wer": "Tobi"}}},
+        {"name": "Ella", "einrichtung": "Kita", "plan": {"Mo": {"bis": "14:30", "wer": "Julia"}, "Di": {"bis": "14:30", "wer": "Tobi"}, "Mi": {"bis": "14:30", "wer": "Julia"}, "Do": {"bis": "14:30", "wer": "Tobi"}, "Fr": {"bis": "14:30", "wer": "Julia"}}},
     ],
-    "stundenplan": {"Tobi": {"Mo": "7:30–13:10", "Di": "7:30–13:10", "Mi": "7:30–13:10", "Do": "7:30–13:10"}, "Julia": {}},
+    "stundenplan": {"Tobi": {"Mo": "7:30–9:00 Sp 08g; 11:05–12:40 Sp 10b; 13:30–15:00 Spa 11",
+                             "Di": "7:30–9:00 Spa 12; 9:15–10:50 Sp 09f",
+                             "Mi": "10:05–10:50 Sp 06c; 11:05–12:40 Sp 07g; 14:15–15:45 Spa 12",
+                             "Do": "9:15–10:50 Spa 11; 11:05–12:40 Sp 06c"}, "Julia": {}},
     "mitnehmen": {"Mo": [], "Di": ["Noam: Sportbeutel"], "Mi": [], "Do": ["Ella: Turnbeutel"], "Fr": [], "Sa": [], "So": []},
     "schliesstage": [],
     "betreuung": [],
@@ -53,6 +57,10 @@ def config():
     if c is None: c = _file().get("config")
     if not c: return json.loads(json.dumps(STANDARD))
     out = json.loads(json.dumps(STANDARD)); out.update(c); out.pop("hinweis", None) if c.get("kinder") else None
+    # alter Platzhalter-Stundenplan ("7:30–13:10") → echten Plan aus STANDARD nehmen
+    sp = (out.get("stundenplan") or {}).get("Tobi") or {}
+    if not sp or all(v.strip() == "7:30–13:10" for v in sp.values()):
+        out.setdefault("stundenplan", {})["Tobi"] = STANDARD["stundenplan"]["Tobi"]
     return out
 
 def config_speichern(c):
@@ -175,15 +183,25 @@ def _hhmm(t):
     try: h, m = t.split(":"); return int(h) * 60 + int(m)
     except Exception: return None
 
+BLOCK = re.compile(r"\s*(\d{1,2}:\d{2})\s*[–\-]\s*(\d{1,2}:\d{2})\s*(.*?)\s*$")
+
+def bloecke(cfg, person, d):
+    """Stundenplan-Blöcke einer Person an einem Tag: [{von, bis, text}] (aus "7:30–9:00 Sp 08g; 11:05–12:40 Sp 10b")."""
+    sp = (cfg.get("stundenplan") or {}).get(person, {}).get(WT[d.weekday()]) or ""
+    out = []
+    for teil in re.split(r"[;\n]+", sp):
+        m = BLOCK.match(teil)
+        if m: out.append({"von": m.group(1), "bis": m.group(2), "text": m.group(3)})
+    return out
+
 def _konflikt(cfg, person, d, bis):
-    """Person hat laut Stundenplan zu dieser Zeit Unterricht/Termin?"""
-    sp = (cfg.get("stundenplan") or {}).get(person, {}).get(WT[d.weekday()])
-    if not sp or not bis: return None
-    m = re.match(r"\s*(\d{1,2}:\d{2})\s*[–-]\s*(\d{1,2}:\d{2})", sp)
-    if not m: return None
-    von, bis2 = _hhmm(m.group(1)), _hhmm(m.group(2)); t = _hhmm(bis)
-    if von is not None and bis2 is not None and t is not None and von <= t < bis2 + 30:
-        return f"{person} hat {sp}"
+    """Person hat laut Stundenplan zu dieser Zeit (bis 30 min danach, Fahrt) Unterricht?"""
+    t = _hhmm(bis)
+    if t is None: return None
+    for b in bloecke(cfg, person, d):
+        von, bis2 = _hhmm(b["von"]), _hhmm(b["bis"])
+        if von is not None and bis2 is not None and von <= t < bis2 + 30:
+            return f"{person} hat {b['von']}–{b['bis']} {b['text']}".strip()
     return None
 
 def export(outp=None, days=14):
@@ -195,8 +213,10 @@ def export(outp=None, days=14):
         for e in eintr:
             if e["status"] == "abholen" and e["wer"]:
                 e["konflikt"] = _konflikt(cfg, e["wer"], d, e["bis"])
+        schule = {p: bl for p in cfg.get("personen", []) if (bl := bloecke(cfg, p, d))}
         tage.append({"datum": d.isoformat(), "wt": WT[d.weekday()], "tag": d.day, "heute": i == 0, "kinder": eintr,
-                     "mitnehmen": (cfg.get("mitnehmen") or {}).get(WT[d.weekday()], [])})
+                     "mitnehmen": (cfg.get("mitnehmen") or {}).get(WT[d.weekday()], []),
+                     "schule": {p: {"von": bl[0]["von"], "bis": bl[-1]["bis"], "bloecke": bl} for p, bl in schule.items()}})
     term = termine(cfg)
     offen = []
     for t in tage[:10]:
@@ -215,9 +235,10 @@ def export(outp=None, days=14):
         for p in cfg.get("personen", []):
             meine = [f"{e['kind']} {e['bis'] or ''} ({e['einrichtung']})" for e in t["kinder"] if e["status"] == "abholen" and e["wer"] == p]
             tt = [f"{x['zeit'] or ''} {x['titel']}".strip() for x in term if x["datum"] == t["datum"] and x["wer"] in ("TJ", {v: k for k, v in cfg.get('kuerzel', {}).items()}.get(p))]
+            sch = t["schule"].get(p)
             if meine or tt:
                 erinn.append({"key": f"tag|{t['datum']}|{p}", "at": f"{t['datum']}T07:00", "an": p, "titel": "Heute" if t["heute"] else "Morgen",
-                              "text": " · ".join((["Abholen: " + ", ".join(meine)] if meine else []) + (["Termine: " + ", ".join(tt)] if tt else []))})
+                              "text": " · ".join(([f"Schule {sch['von']}–{sch['bis']}"] if sch else []) + (["Abholen: " + ", ".join(meine)] if meine else []) + (["Termine: " + ", ".join(tt)] if tt else []))})
         for e in t["kinder"]:
             if e["status"] == "abholen" and e["wer"] and e["bis"]:
                 hh = _hhmm(e["bis"])

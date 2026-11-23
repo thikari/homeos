@@ -195,6 +195,7 @@ body[data-tab="essen"] .seite-familie, body[data-tab="energie"] .seite-familie, 
 .fa .kind { display: grid; grid-template-columns: 4em 1fr auto; gap: .8em; align-items: center; padding: .3em 0; font-size: 1.05em; } .fa .kind b { font-weight: 700; } .fa .kind .s { color: var(--muted); font-size: .85em; } .fa .kind .s em { font-style: normal; color: var(--bad); font-weight: 600; }
 .fa .kind .w { font-family: var(--mono); font-weight: 700; padding: .2em .6em; border-radius: 999px; background: var(--soft); color: var(--fg); font-size: .85em; } .fa .kind .w.offen { background: var(--bad); color: #fff; } .fa .kind .w.zu { background: var(--line); color: var(--muted); }
 .fa .mit { font-size: .85em; color: var(--muted); padding: .2em 0 0; }
+.fa .schule { font-size: .8em; color: var(--muted); padding: .25em 0 .1em; display: flex; flex-wrap: wrap; gap: .3em .7em; align-items: baseline; } .fa .schule b { color: var(--fg); font-weight: 600; } .fa .schule span { font-family: var(--mono); background: var(--soft); padding: .1em .45em; border-radius: 6px; white-space: nowrap; } .fa .schule i { font-style: normal; font-weight: 600; color: var(--fg); margin-left: auto; }
 .fa .termin { display: grid; grid-template-columns: 3.6em 1fr auto; gap: .8em; align-items: center; padding: .45em 0; border-bottom: 1px solid var(--line); } .fa .termin .z { font-family: var(--mono); font-size: .78em; color: var(--muted); line-height: 1.35; } .fa .termin .t { font-weight: 700; } .fa .termin .t small { display: block; font-weight: 500; color: var(--muted); font-size: .78em; }
 .fa .termin .w { font-family: var(--mono); font-weight: 700; font-size: .85em; padding: .2em .6em; border-radius: 999px; background: var(--soft); } .fa .termin .w.offen { background: var(--bad); color: #fff; }
 .fa .offen { margin: 0 0 1.2em; padding: .8em 1em; border-radius: 14px; background: var(--soft); font-size: .9em; line-height: 1.6; } .fa .offen b { color: var(--bad); } .fa .offen.leer { color: var(--muted); }
@@ -375,7 +376,7 @@ body[data-tab="essen"] .seite-energie, body[data-tab="essen"] .seite-einkauf, bo
   .fz .n small .ort, .fz .st small.s2, .fz .st small.akku { display: none; }
   .fz .n, .fz .st { white-space: nowrap; }
   .pendel a { padding: .25em 0; } .pendel .pz { font-size: 1.25em; }
-  .fa { gap: 1.4em; } .fa .tag { padding: .3em 0; } .fa .kind { padding: .15em 0; font-size: .95em; } .fa .termin { padding: .25em 0; } .fa .hint { display: none; } .fa .offen { padding: .5em .8em; margin-bottom: .7em; font-size: .82em; }
+  .fa { gap: 1.4em; } .fa .tag { padding: .3em 0; } .fa .schule { font-size: .72em; } .fa .kind { padding: .15em 0; font-size: .95em; } .fa .termin { padding: .25em 0; } .fa .hint { display: none; } .fa .offen { padding: .5em .8em; margin-bottom: .7em; font-size: .82em; }
   .es { gap: 1.6em; } .es .tag { padding: .3em 0; gap: .7em; } .es .tag .g { font-size: 1.05em; } .es .tag .wt { font-size: 1em; } .es .zut { margin-top: .6em; font-size: .8em; } .es .hint { display: none; } .es .naechste .tag { padding: .22em 0; } .es-btns { margin-top: .5em; } .es-btns button { font-size: .75em; padding: .4em .7em; } .es .zut { display: none; }
   .weg { margin-top: .4em; padding-top: .35em; gap: .1em .6em; } .weg span.full:last-child { display: none; }
   .pendel .warn { font-size: .85em; padding: .2em 0; }
@@ -1192,6 +1193,7 @@ function renderFamilie(F) {
   document.getElementById("fa-tage").innerHTML = tage.map(t => `<div class="tag ${t.heute ? "heute" : ""}"><div class="d">${t.heute ? "Heute" : t.wt} <small>${fmt(t.datum)}</small></div>
     ${t.kinder.filter(k => k.status !== "frei").map(k => `<div class="kind"><b>${esc(k.kind)}</b><div class="s">${k.status === "zuhause" ? "<em>zu Hause" + (k.text ? " – " + esc(k.text) : "") + "</em>" : k.status === "zu" ? "<em>" + esc(k.text) + "</em>" : (k.bis || "") + " " + esc(k.einrichtung || "") + (k.konflikt ? " <em>⚠ " + esc(k.konflikt) + "</em>" : "") + (k.ausnahme && k.text ? " · " + esc(k.text) : "")}</div>
       <span class="w ${k.status === "offen" ? "offen" : k.status === "abholen" ? "" : "zu"}">${k.status === "abholen" ? esc(k.wer) : k.status === "offen" ? "?" : k.status === "zuhause" ? "🏠" : "zu"}</span></div>`).join("")}
+    ${Object.entries(t.schule || {}).map(([p, sch]) => `<div class="schule"><b>🏫 ${esc(p)}</b> ${sch.bloecke.map(b => `<span>${b.von}–${b.bis} ${esc(b.text)}</span>`).join("")}<i>Schluss ${sch.bis}</i></div>`).join("")}
     ${t.mitnehmen && t.mitnehmen.length ? `<div class="mit">🎒 ${esc(t.mitnehmen.join(" · "))}</div>` : ""}</div>`).join("");
   const off = F.offen.slice(0, klein ? 3 : 5), oEl = document.getElementById("fa-offen");
   oEl.className = "offen" + (off.length ? "" : " leer"); oEl.innerHTML = off.length ? off.map(o => `<div><b>${fmt(o.datum)}</b> ${esc(o.text)}</div>`).join("") : "Alles geklärt – nichts offen.";

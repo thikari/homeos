@@ -522,7 +522,7 @@ textarea{width:100%;box-sizing:border-box}
 </div>
 <div class="seite" id="s-einst">
   <h2>Wochenplan</h2><div id="plan"></div>
-  <h2>Stundenplan (Unterricht/feste Zeiten, z. B. 7:30–13:10)</h2><div id="sp"></div>
+  <h2>Stundenplan (Blöcke mit „;" trennen, z. B. 7:30–9:00 Sp 08g; 11:05–12:40 Sp 10b)</h2><div id="sp"></div>
   <h2>Mitnehmen (je Wochentag, Komma-getrennt)</h2><div id="mit"></div>
   <h2>Schließtage / Ferien</h2><div id="schliess"></div>
   <form id="sf"><div class="row"><input type="date" id="s-von" required><input type="date" id="s-bis"></div><div class="row"><select id="s-kind"><option value="">alle Kinder</option></select><input id="s-text" placeholder="z. B. Kita Schließtag"></div><button class="ok">Schließtag speichern</button></form>
@@ -549,6 +549,7 @@ function render() {
   document.getElementById("tage").innerHTML = E.tage.slice(0, 10).map(t => `<div class="tag ${t.heute ? "heute" : ""}"><div class="d">${t.wt} <small>${fmt(t.datum)}</small></div>
     ${t.kinder.map(k => `<div class="kind"><b>${esc(k.kind)}</b><div class="s">${k.status === "zuhause" ? "<em>zu Hause" + (k.text ? " – " + esc(k.text) : "") + "</em>" : k.status === "zu" ? "<em>" + esc(k.text) + "</em>" : k.status === "frei" ? "–" : (k.bis || "") + " " + esc(k.einrichtung || "") + (k.konflikt ? " <em>⚠ " + esc(k.konflikt) + "</em>" : "") + (k.ausnahme && k.text ? " · " + esc(k.text) : "")}</div>
       <div class="w">${P.map(p => `<button data-d="${t.datum}" data-k="${esc(k.kind)}" data-w="${esc(p)}" class="${k.status === "abholen" && k.wer === p ? "on" : ""}">${esc(p[0])}</button>`).join("")}<button class="zu ${k.status === "zuhause" ? "on" : ""}" data-d="${t.datum}" data-k="${esc(k.kind)}" data-w="zuhause">🏠</button></div></div>`).join("")}
+    ${Object.entries(t.schule || {}).map(([p, s]) => `<div class="mit">🏫 ${esc(p)}: ${s.bloecke.map(b => b.von + "–" + b.bis + " " + esc(b.text)).join(" · ")} → Schluss ${s.bis}</div>`).join("")}
     ${t.mitnehmen.length ? `<div class="mit">🎒 ${esc(t.mitnehmen.join(" · "))}</div>` : ""}</div>`).join("");
   document.querySelectorAll("#tage .w button").forEach(b => b.onclick = async () => {
     const t = E.tage.find(x => x.datum === b.dataset.d); const k = t.kinder.find(x => x.kind === b.dataset.k);
@@ -565,7 +566,7 @@ function render() {
   const WT = ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"];
   document.getElementById("plan").innerHTML = C.kinder.map((k, i) => `<div class="row" style="margin:.6rem 0 .2rem"><input value="${esc(k.name)}" data-kn="${i}" placeholder="Name"><input value="${esc(k.einrichtung || "")}" data-ke="${i}" placeholder="Einrichtung"></div>` + WT.slice(0, 5).map(w => { const p = (k.plan || {})[w] || {}; return `<div class="plan"><b>${w}</b><input type="time" value="${esc(p.bis || "")}" data-kb="${i}|${w}"><select data-kw="${i}|${w}"><option value="">– niemand –</option>${P.map(x => `<option ${p.wer === x ? "selected" : ""}>${esc(x)}</option>`).join("")}</select></div>`; }).join("")).join("") + `<div class="btns"><button id="kindneu">＋ Kind</button></div>`;
   document.getElementById("kindneu").onclick = () => { C.kinder.push({name: "", einrichtung: "", plan: {}}); render(); };
-  document.getElementById("sp").innerHTML = P.map(p => `<div style="margin:.4rem 0"><b>${esc(p)}</b>` + WT.map(w => `<div class="plan"><b>${w}</b><input value="${esc(((C.stundenplan || {})[p] || {})[w] || "")}" data-sp="${esc(p)}|${w}" placeholder="z. B. 7:30–13:10" style="grid-column:2/4"></div>`).join("") + `</div>`).join("");
+  document.getElementById("sp").innerHTML = P.map(p => `<div style="margin:.4rem 0"><b>${esc(p)}</b>` + WT.map(w => `<div class="plan"><b>${w}</b><input value="${esc(((C.stundenplan || {})[p] || {})[w] || "")}" data-sp="${esc(p)}|${w}" placeholder="z. B. 7:30–9:00 Sp 08g; 13:30–15:00 Spa 11" style="grid-column:2/4"></div>`).join("") + `</div>`).join("");
   document.getElementById("mit").innerHTML = WT.map(w => `<div class="plan"><b>${w}</b><input value="${esc(((C.mitnehmen || {})[w] || []).join(", "))}" data-mit="${w}" placeholder="z. B. Noam: Sportbeutel" style="grid-column:2/4"></div>`).join("");
   document.getElementById("schliess").innerHTML = "<ul>" + (C.schliesstage || []).map((s, i) => `<li class="kind"><b>${fmt(s.von)}${s.bis && s.bis !== s.von ? "–" + fmt(s.bis) : ""}</b><span class="s">${esc(s.kind || "alle")} · ${esc(s.text || "")}</span><button data-sdel="${i}">✕</button></li>`).join("") + "</ul>";
   document.querySelectorAll("[data-sdel]").forEach(b => b.onclick = () => { C.schliesstage.splice(+b.dataset.sdel, 1); render(); });
