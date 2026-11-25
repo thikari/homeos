@@ -26,8 +26,8 @@ STANDARD = {
     "kuerzel": {"T": "Tobi", "J": "Julia"},
     "kinder": [
         # Platzhalter, passend zum Stundenplan (Tobi frei: Di ab 10:50, Do ab 12:40, Fr ganz) – auf der Handy-Seite anpassen
-        {"name": "Noam", "einrichtung": "Schule/Hort", "plan": {"Mo": {"bis": "15:00", "wer": "Julia"}, "Di": {"bis": "15:00", "wer": "Tobi"}, "Mi": {"bis": "15:00", "wer": "Julia"}, "Do": {"bis": "15:00", "wer": "Tobi"}, "Fr": {"bis": "13:00", "wer": "Tobi"}}},
-        {"name": "Ella", "einrichtung": "Kita", "plan": {"Mo": {"bis": "14:30", "wer": "Julia"}, "Di": {"bis": "14:30", "wer": "Tobi"}, "Mi": {"bis": "14:30", "wer": "Julia"}, "Do": {"bis": "14:30", "wer": "Tobi"}, "Fr": {"bis": "14:30", "wer": "Julia"}}},
+        {"name": "Noam", "einrichtung": "Schule/Hort", "plan": {"Mo": {"bis": "16:00", "wer": "Julia"}, "Di": {"bis": "16:00", "wer": "Tobi"}, "Mi": {"bis": "16:00", "wer": "Julia"}, "Do": {"bis": "16:00", "wer": "Tobi"}, "Fr": {"bis": "16:00", "wer": "Tobi"}}},
+        {"name": "Ella", "einrichtung": "Kita", "plan": {"Mo": {"bis": "16:30", "wer": "Julia"}, "Di": {"bis": "16:30", "wer": "Tobi"}, "Mi": {"bis": "16:30", "wer": "Julia"}, "Do": {"bis": "16:30", "wer": "Tobi"}, "Fr": {"bis": "16:30", "wer": "Julia"}}},
     ],
     "stundenplan": {"Tobi": {"Mo": "7:30–9:00 Sp 08g; 11:05–12:40 Sp 10b; 13:30–15:00 Spa 11",
                              "Di": "7:30–9:00 Spa 12; 9:15–10:50 Sp 09f",
@@ -58,6 +58,12 @@ def config():
     if not c: return json.loads(json.dumps(STANDARD))
     out = json.loads(json.dumps(STANDARD)); out.update(c); out.pop("hinweis", None) if c.get("kinder") else None
     # alter Platzhalter-Stundenplan ("7:30–13:10") → echten Plan aus STANDARD nehmen
+    alt = {"Noam": {"15:00", "13:00"}, "Ella": {"14:30"}}
+    for k in out.get("kinder", []):
+        if k.get("name") in alt and all((v or {}).get("bis") in alt[k["name"]] for v in (k.get("plan") or {}).values()):
+            std = next((x for x in STANDARD["kinder"] if x["name"] == k["name"]), None)
+            if std:
+                for w, v in (k.get("plan") or {}).items(): v["bis"] = std["plan"].get(w, {}).get("bis", v.get("bis"))
     sp = (out.get("stundenplan") or {}).get("Tobi") or {}
     if not sp or all(v.strip() == "7:30–13:10" for v in sp.values()):
         out.setdefault("stundenplan", {})["Tobi"] = STANDARD["stundenplan"]["Tobi"]
@@ -76,18 +82,20 @@ def ausnahmen():
         except Exception as e: print("ausnahmen:", e, file=sys.stderr)
     return _file().get("ausnahmen", [])
 
-def ausnahme_setzen(datum, kind, wer, bis=None, text=None, von=None):
-    """wer: Personenname, "zuhause" (krank/frei) oder "" = Ausnahme löschen."""
+def ausnahme_setzen(datum, kind, wer, bis=None, text=None, von=None, loeschen=False):
+    """wer: Personenname, "zuhause" (krank/frei) oder "" (= wer laut Wochenplan, nur Zeit/Notiz geändert). loeschen=True entfernt die Ausnahme."""
     dt.date.fromisoformat(datum)
+    if bis is not None and bis != "" and not re.match(r"^\d{1,2}:\d{2}$", str(bis)): raise ValueError("Uhrzeit bitte als HH:MM")
     a = {"datum": datum, "kind": kind, "wer": wer or "", "bis": bis or None, "text": (text or "")[:80], "von": von, "at": dt.datetime.now().isoformat(timespec="minutes")}
+    behalten = not loeschen and (wer or bis or text)
     if MONGO:
         try:
-            if wer: _db()["familie_ausnahmen"].replace_one({"datum": datum, "kind": kind}, a, upsert=True)
+            if behalten: _db()["familie_ausnahmen"].replace_one({"datum": datum, "kind": kind}, a, upsert=True)
             else: _db()["familie_ausnahmen"].delete_one({"datum": datum, "kind": kind})
             return a
         except Exception as e: print("ausnahme speichern:", e, file=sys.stderr)
     d = _file(); lst = [x for x in d.get("ausnahmen", []) if not (x["datum"] == datum and x["kind"] == kind)]
-    if wer: lst.append(a)
+    if behalten: lst.append(a)
     d["ausnahmen"] = lst; _file_save(d); return a
 
 def zuordnungen():
@@ -170,7 +178,9 @@ def tag(cfg, d, ausn):
              "wer": None, "status": "frei", "text": None, "ausnahme": bool(a)}
         if a:
             if a["wer"] == "zuhause": e.update(status="zuhause", text=a.get("text") or "zu Hause")
-            else: e.update(status="abholen", wer=a["wer"], text=a.get("text") or None)
+            else:
+                w = a["wer"] or (plan or {}).get("wer")
+                e.update(status="abholen" if w else "offen", wer=w, text=a.get("text") or None, zeit_geaendert=bool(a.get("bis")) and a.get("bis") != (plan or {}).get("bis"))
         elif zu:
             e.update(status="zu", text=zu)
         elif plan:

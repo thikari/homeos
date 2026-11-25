@@ -492,6 +492,7 @@ h2{font-size:.72rem;letter-spacing:.14em;text-transform:uppercase;color:var(--ba
 .seite{display:none}.seite.on{display:block}
 .tag{padding:.6rem 0;border-bottom:1px solid var(--line)}.tag.heute .d{color:var(--good)}.d{font-weight:800;display:flex;justify-content:space-between}.d small{font-weight:500;color:var(--muted);font-family:var(--mono)}
 .kind{display:grid;grid-template-columns:4.2rem 1fr auto;gap:.5rem;align-items:center;padding:.3rem 0}.kind b{font-weight:700}.kind .s{color:var(--muted);font-size:.9rem}.kind .s em{font-style:normal;color:var(--rot);font-weight:600}
+.kind .zeit{font:inherit;font-weight:700;font-size:.9rem;padding:.15rem .5rem;border:1.5px solid var(--line);border-radius:8px;background:#fff;color:var(--fg)}.kind .zeit.ge{border-color:var(--warn);background:#fff8dc}
 .kind .w{display:flex;gap:.25rem}.kind .w button{font:inherit;font-size:.78rem;font-weight:700;padding:.4rem .55rem;border:1.5px solid var(--line);border-radius:999px;background:#fff;color:var(--muted)}.kind .w button.on{background:var(--fg);color:#fff;border-color:var(--fg)}.kind .w button.zu.on{background:var(--rot);border-color:var(--rot)}
 .mit{font-size:.85rem;color:var(--muted);padding:.2rem 0 0}
 .termin{display:grid;grid-template-columns:3.6rem 1fr;gap:.5rem;padding:.55rem 0;border-bottom:1px solid var(--line)}.termin .z{font-family:var(--mono);font-size:.8rem;color:var(--muted);line-height:1.4}.termin .t{font-weight:700}.termin .w{display:flex;gap:.25rem;margin-top:.35rem;flex-wrap:wrap}.termin .w button{font:inherit;font-size:.78rem;font-weight:700;padding:.35rem .6rem;border:1.5px solid var(--line);border-radius:999px;background:#fff;color:var(--muted)}.termin .w button.on{background:var(--fg);color:#fff;border-color:var(--fg)}.termin .w button.b.on{background:var(--warn);border-color:var(--warn)}
@@ -514,7 +515,7 @@ textarea{width:100%;box-sizing:border-box}
   <div class="st" id="hinweis"></div>
   <ul class="offen" id="offen"></ul>
   <div id="tage"></div>
-  <p class="hint">Antippen, wer abholt – gilt nur für diesen Tag und wird der anderen Person als Push gemeldet. „Zu Hause" = krank/frei. Der Wochenplan steht unter Einstellungen.</p>
+  <p class="hint">Uhrzeit antippen = Abholzeit nur für diesen Tag ändern · T/J = wer abholt · 🏠 = krank/frei. Jede Änderung geht als Push an die andere Person. Die regulären Zeiten stehen unter Einstellungen (Änderungen dort werden ebenfalls gemeldet).</p>
 </div>
 <div class="seite" id="s-termine">
   <div id="termine"></div>
@@ -547,16 +548,26 @@ function render() {
   document.getElementById("hinweis").textContent = E.hinweis || "";
   document.getElementById("offen").innerHTML = E.offen.slice(0, 6).map(o => `<li>${fmt(o.datum)} ${esc(o.text)}</li>`).join("");
   document.getElementById("tage").innerHTML = E.tage.slice(0, 10).map(t => `<div class="tag ${t.heute ? "heute" : ""}"><div class="d">${t.wt} <small>${fmt(t.datum)}</small></div>
-    ${t.kinder.map(k => `<div class="kind"><b>${esc(k.kind)}</b><div class="s">${k.status === "zuhause" ? "<em>zu Hause" + (k.text ? " – " + esc(k.text) : "") + "</em>" : k.status === "zu" ? "<em>" + esc(k.text) + "</em>" : k.status === "frei" ? "–" : (k.bis || "") + " " + esc(k.einrichtung || "") + (k.konflikt ? " <em>⚠ " + esc(k.konflikt) + "</em>" : "") + (k.ausnahme && k.text ? " · " + esc(k.text) : "")}</div>
+    ${t.kinder.map(k => `<div class="kind"><b>${esc(k.kind)}</b><div class="s">${k.status === "zuhause" ? "<em>zu Hause" + (k.text ? " – " + esc(k.text) : "") + "</em>" : k.status === "zu" ? "<em>" + esc(k.text) + "</em>" : k.status === "frei" ? `<button class="zeit" data-d="${t.datum}" data-k="${esc(k.kind)}" data-bis="">+ Abholen</button>` : `<button class="zeit ${k.zeit_geaendert ? "ge" : ""}" data-d="${t.datum}" data-k="${esc(k.kind)}" data-bis="${k.bis || ""}">${k.bis || "Zeit?"}</button> ` + esc(k.einrichtung || "") + (k.konflikt ? " <em>⚠ " + esc(k.konflikt) + "</em>" : "") + (k.ausnahme && k.text ? " · " + esc(k.text) : "")}</div>
       <div class="w">${P.map(p => `<button data-d="${t.datum}" data-k="${esc(k.kind)}" data-w="${esc(p)}" class="${k.status === "abholen" && k.wer === p ? "on" : ""}">${esc(p[0])}</button>`).join("")}<button class="zu ${k.status === "zuhause" ? "on" : ""}" data-d="${t.datum}" data-k="${esc(k.kind)}" data-w="zuhause">🏠</button></div></div>`).join("")}
     ${Object.entries(t.schule || {}).map(([p, s]) => `<div class="mit">🏫 ${esc(p)}: ${s.bloecke.map(b => b.von + "–" + b.bis + " " + esc(b.text)).join(" · ")} → Schluss ${s.bis}</div>`).join("")}
     ${t.mitnehmen.length ? `<div class="mit">🎒 ${esc(t.mitnehmen.join(" · "))}</div>` : ""}</div>`).join("");
   document.querySelectorAll("#tage .w button").forEach(b => b.onclick = async () => {
     const t = E.tage.find(x => x.datum === b.dataset.d); const k = t.kinder.find(x => x.kind === b.dataset.k);
-    const schonSo = (b.dataset.w === "zuhause" && k.status === "zuhause") || (k.status === "abholen" && k.wer === b.dataset.w);
-    let text = null;
-    if (!schonSo) { text = prompt((b.dataset.w === "zuhause" ? k.kind + " bleibt zu Hause – Grund?" : b.dataset.w + " holt " + k.kind + " am " + t.wt + " ab – Grund (optional)?"), "") ; if (text === null) return; }
-    const j = await post("ausnahme", {datum: b.dataset.d, kind: b.dataset.k, wer: schonSo && !k.ausnahme ? "" : (schonSo ? "" : b.dataset.w), text, von: wer()});
+    const schonSo = (b.dataset.w === "zuhause" && k.status === "zuhause") || (k.status === "abholen" && k.wer === b.dataset.w && k.ausnahme);
+    const istPlan = k.status === "abholen" && k.wer === b.dataset.w && !k.ausnahme;
+    if (istPlan) { st(b.dataset.w + " holt " + k.kind + " am " + t.wt + " laut Wochenplan – nichts zu ändern."); return; }
+    let text = null, j;
+    if (schonSo) { if (!confirm("Ausnahme für " + k.kind + " am " + t.wt + " entfernen – wieder Wochenplan?")) return; j = await post("ausnahme", {datum: b.dataset.d, kind: b.dataset.k, loeschen: true, von: wer()}); }
+    else { text = prompt((b.dataset.w === "zuhause" ? k.kind + " bleibt zu Hause – Grund?" : b.dataset.w + " holt " + k.kind + " am " + t.wt + " ab – Grund (optional)?"), ""); if (text === null) return;
+      j = await post("ausnahme", {datum: b.dataset.d, kind: b.dataset.k, wer: b.dataset.w, bis: k.ausnahme && k.zeit_geaendert ? k.bis : null, text, von: wer()}); }
+    if (j) { D = j; render(); }
+  });
+  document.querySelectorAll("#tage button.zeit").forEach(b => b.onclick = async () => {
+    const t = E.tage.find(x => x.datum === b.dataset.d); const k = t.kinder.find(x => x.kind === b.dataset.k);
+    const neu = prompt("Abholzeit für " + k.kind + " am " + t.wt + " " + fmt(t.datum) + " (HH:MM)" + (k.status === "frei" ? " – wer abholt, danach antippen" : ""), b.dataset.bis || "16:00"); if (neu === null) return;
+    if (!/^\d{1,2}:\d{2}$/.test(neu.trim())) { st("Bitte Uhrzeit als HH:MM."); return; }
+    const j = await post("ausnahme", {datum: b.dataset.d, kind: b.dataset.k, wer: k.ausnahme && k.wer && k.status === "abholen" ? k.wer : "", bis: neu.trim(), text: k.ausnahme ? k.text : null, von: wer()});
     if (j) { D = j; render(); }
   });
   document.getElementById("termine").innerHTML = E.termine.length ? E.termine.map(t => `<div class="termin ${t.wer === "offen" && t.relevant ? "offen" : ""}"><div class="z">${t.wt}<br>${fmt(t.datum)}<br>${t.zeit || ""}</div><div><div class="t">${esc(t.titel)}</div>
@@ -743,11 +754,13 @@ class H(http.server.SimpleHTTPRequestHandler):
         with LOCK:
             try:
                 if rel == "/familie/ausnahme":
-                    a = FAMILIE.ausnahme_setzen(form.get("datum"), form.get("kind"), form.get("wer", ""), form.get("bis"), form.get("text"), von)
-                    d = _dt_de(form.get("datum"))
-                    if form.get("wer") == "zuhause": txt = f"{form.get('kind')} bleibt am {d} zu Hause" + (f" ({form.get('text')})" if form.get("text") else "")
-                    elif form.get("wer"): txt = f"{form.get('wer')} holt {form.get('kind')} am {d} ab" + (f" ({form.get('text')})" if form.get("text") else "")
-                    else: txt = f"Ausnahme für {form.get('kind')} am {d} entfernt – es gilt wieder der Wochenplan"
+                    kind, datum = form.get("kind"), form.get("datum")
+                    a = FAMILIE.ausnahme_setzen(datum, kind, form.get("wer", ""), form.get("bis"), form.get("text"), von, loeschen=bool(form.get("loeschen")))
+                    d = _dt_de(datum); grund = f" ({form.get('text')})" if form.get("text") else ""
+                    if form.get("loeschen"): txt = f"Ausnahme für {kind} am {d} entfernt – es gilt wieder der Wochenplan"
+                    elif form.get("wer") == "zuhause": txt = f"{kind} bleibt am {d} zu Hause{grund}"
+                    elif form.get("wer"): txt = f"{form.get('wer')} holt {kind} am {d}" + (f" um {form.get('bis')}" if form.get("bis") else "") + f" ab{grund}"
+                    else: txt = f"{kind} am {d}: Abholzeit {form.get('bis')}{grund}" if form.get("bis") else f"{kind} am {d}: {form.get('text')}"
                     push_sofort(von, f"{von}: Abholen", txt, url="familie/")
                     out = self._familie_out()
                 elif rel == "/familie/termin":
@@ -763,8 +776,19 @@ class H(http.server.SimpleHTTPRequestHandler):
                 elif rel == "/familie/config":
                     c = form.get("config") or {}
                     if not isinstance(c, dict) or not c.get("kinder"): raise ValueError("Konfiguration unvollständig")
+                    alt = FAMILIE.config(); aend = []
+                    altk = {k["name"]: k for k in alt.get("kinder", [])}
+                    for k in c["kinder"]:
+                        ak = altk.get(k["name"], {}); 
+                        for w in ("Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"):
+                            n, o = (k.get("plan") or {}).get(w) or {}, (ak.get("plan") or {}).get(w) or {}
+                            if (n.get("bis"), n.get("wer")) != (o.get("bis"), o.get("wer")) and (n or o):
+                                aend.append(f"{k['name']} {w} " + (f"{n.get('bis') or '–'} {n.get('wer') or 'niemand'}" if n else "kein Abholen"))
+                    if (c.get("stundenplan") or {}) != (alt.get("stundenplan") or {}): aend.append("Stundenplan")
+                    if (c.get("schliesstage") or []) != (alt.get("schliesstage") or []): aend.append("Schließtage")
                     FAMILIE.config_speichern(c)
-                    out = self._familie_out(reply="gespeichert")
+                    if aend: push_sofort(von, f"{von}: Wochenplan geändert", "; ".join(aend)[:300], url="familie/")
+                    out = self._familie_out(reply="gespeichert" + (f" – {len(aend)} Änderung(en) gemeldet" if aend else ""))
                 else:
                     self.send_response(404); self.end_headers(); return
             except Exception as e:

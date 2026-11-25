@@ -193,7 +193,9 @@ body[data-tab="essen"] .seite-familie, body[data-tab="energie"] .seite-familie, 
 .fa .tag { padding: .55em 0; border-bottom: 1px solid var(--line); } .fa .tag .d { font-weight: 800; font-size: 1.05em; display: flex; gap: .6em; align-items: baseline; } .fa .tag .d small { font-weight: 500; color: var(--muted); font-family: var(--mono); font-size: .7em; }
 .fa .tag.heute .d { color: var(--good); }
 .fa .kind { display: grid; grid-template-columns: 4em 1fr auto; gap: .8em; align-items: center; padding: .3em 0; font-size: 1.05em; } .fa .kind b { font-weight: 700; } .fa .kind .s { color: var(--muted); font-size: .85em; } .fa .kind .s em { font-style: normal; color: var(--bad); font-weight: 600; }
-.fa .kind .w { font-family: var(--mono); font-weight: 700; padding: .2em .6em; border-radius: 999px; background: var(--soft); color: var(--fg); font-size: .85em; } .fa .kind .w.offen { background: var(--bad); color: #fff; } .fa .kind .w.zu { background: var(--line); color: var(--muted); }
+.fa .kind .w { font: inherit; font-family: var(--mono); font-weight: 700; padding: .2em .6em; border: 0; border-radius: 999px; background: var(--soft); color: var(--fg); font-size: .85em; cursor: pointer; }
+.fa .kind .zeit { font: inherit; font-weight: 700; font-size: .95em; padding: .05em .4em; border: 1.5px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--fg); cursor: pointer; } .fa .kind .zeit.ge { border-color: var(--warn); background: #fff8dc; }
+.fa .fa-st { color: var(--muted); font-size: .85em; min-height: 1.2em; margin-top: .4em; } .fa .kind .w.offen { background: var(--bad); color: #fff; } .fa .kind .w.zu { background: var(--line); color: var(--muted); }
 .fa .mit { font-size: .85em; color: var(--muted); padding: .2em 0 0; }
 .fa .schule { font-size: .8em; color: var(--muted); padding: .25em 0 .1em; display: flex; flex-wrap: wrap; gap: .3em .7em; align-items: baseline; } .fa .schule b { color: var(--fg); font-weight: 600; } .fa .schule span { font-family: var(--mono); background: var(--soft); padding: .1em .45em; border-radius: 6px; white-space: nowrap; } .fa .schule i { font-style: normal; font-weight: 600; color: var(--fg); margin-left: auto; }
 .fa .termin { display: grid; grid-template-columns: 3.6em 1fr auto; gap: .8em; align-items: center; padding: .45em 0; border-bottom: 1px solid var(--line); } .fa .termin .z { font-family: var(--mono); font-size: .78em; color: var(--muted); line-height: 1.35; } .fa .termin .t { font-weight: 700; } .fa .termin .t small { display: block; font-weight: 500; color: var(--muted); font-size: .78em; }
@@ -607,12 +609,13 @@ body[data-tab="essen"] .seite-energie, body[data-tab="essen"] .seite-einkauf, bo
     <div>
       <h2>Abholen <span id="fa-woche"></span></h2>
       <div id="fa-tage"></div>
+      <div class="fa-st" id="fa-st"></div>
     </div>
     <div>
       <div class="offen" id="fa-offen"></div>
       <h2>Termine <span>3 Wochen</span></h2>
       <div id="fa-termine"></div>
-      <div class="hint">Ausnahmen, Zuständigkeiten und Wochenplan auf dem Handy unter …/familie/ · Termin-Titel mit „T:", „J:" oder „TJ:" im Kalender setzen die Zuständigkeit automatisch.</div>
+      <div class="hint">Uhrzeit antippen = Abholzeit für diesen Tag ändern · Namen antippen = wechselt Tobi → Julia → 🏠 → Wochenplan · jede Änderung geht per Push an die andere Person · Wochenplan, Termine und Stundenplan unter …/familie/</div>
     </div>
   </section>
 </div>
@@ -1191,8 +1194,8 @@ function renderFamilie(F) {
   const tage = F.tage.filter(t => t.heute || t.kinder.some(k => k.status !== "frei") || (t.mitnehmen && t.mitnehmen.length)).slice(0, klein ? 4 : 7);
   document.getElementById("fa-woche").textContent = fmt(tage[0].datum) + " – " + fmt(tage[tage.length - 1].datum);
   document.getElementById("fa-tage").innerHTML = tage.map(t => `<div class="tag ${t.heute ? "heute" : ""}"><div class="d">${t.heute ? "Heute" : t.wt} <small>${fmt(t.datum)}</small></div>
-    ${t.kinder.filter(k => k.status !== "frei").map(k => `<div class="kind"><b>${esc(k.kind)}</b><div class="s">${k.status === "zuhause" ? "<em>zu Hause" + (k.text ? " – " + esc(k.text) : "") + "</em>" : k.status === "zu" ? "<em>" + esc(k.text) + "</em>" : (k.bis || "") + " " + esc(k.einrichtung || "") + (k.konflikt ? " <em>⚠ " + esc(k.konflikt) + "</em>" : "") + (k.ausnahme && k.text ? " · " + esc(k.text) : "")}</div>
-      <span class="w ${k.status === "offen" ? "offen" : k.status === "abholen" ? "" : "zu"}">${k.status === "abholen" ? esc(k.wer) : k.status === "offen" ? "?" : k.status === "zuhause" ? "🏠" : "zu"}</span></div>`).join("")}
+    ${t.kinder.filter(k => k.status !== "frei").map(k => `<div class="kind" data-d="${t.datum}" data-k="${esc(k.kind)}"><b>${esc(k.kind)}</b><div class="s">${k.status === "zuhause" ? "<em>zu Hause" + (k.text ? " – " + esc(k.text) : "") + "</em>" : k.status === "zu" ? "<em>" + esc(k.text) + "</em>" : `<button class="zeit ${k.zeit_geaendert ? "ge" : ""}" data-bis="${k.bis || ""}">${k.bis || "Zeit?"}</button> ` + esc(k.einrichtung || "") + (k.konflikt ? " <em>⚠ " + esc(k.konflikt) + "</em>" : "") + (k.ausnahme && k.text ? " · " + esc(k.text) : "")}</div>
+      <button class="w ${k.status === "offen" ? "offen" : k.status === "abholen" ? "" : "zu"}" data-wer="${esc(k.wer || "")}" data-status="${k.status}" data-ausnahme="${k.ausnahme ? 1 : 0}">${k.status === "abholen" ? esc(k.wer) : k.status === "offen" ? "?" : k.status === "zuhause" ? "🏠" : "zu"}</button></div>`).join("")}
     ${Object.entries(t.schule || {}).map(([p, sch]) => `<div class="schule"><b>🏫 ${esc(p)}</b> ${sch.bloecke.map(b => `<span>${b.von}–${b.bis} ${esc(b.text)}</span>`).join("")}<i>Schluss ${sch.bis}</i></div>`).join("")}
     ${t.mitnehmen && t.mitnehmen.length ? `<div class="mit">🎒 ${esc(t.mitnehmen.join(" · "))}</div>` : ""}</div>`).join("");
   const off = F.offen.slice(0, klein ? 3 : 5), oEl = document.getElementById("fa-offen");
@@ -1202,6 +1205,26 @@ function renderFamilie(F) {
   stand.textContent = F.offen.length ? `${F.offen.length} offen` : "Alles geklärt";
 }
 let FA = null;
+const faSt = (t) => { document.getElementById("fa-st").textContent = t || ""; };
+async function faPost(body) {
+  try { const r = await fetch("familie/ausnahme", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }); if (!r.ok) throw new Error("Server antwortet mit " + r.status); const j = await r.json(); if (j.error) { faSt("Fehler: " + j.error); return null; } FA = j.export; renderFamilie(FA); faSt(""); return j; }
+  catch (e) { faSt("Nicht gespeichert – " + e.message); return null; }
+}
+// Abholzeit oder Person direkt auf der Tafel/dem Handy ändern (Ausnahme für diesen Tag, Push an die andere Person)
+document.querySelector(".seite-familie").addEventListener("click", async (ev) => {
+  const row = ev.target.closest(".fa .kind"); if (!row) return;
+  const von = (window.einkaufWer && window.einkaufWer()) || "Tafel"; const d = row.dataset.d, kind = row.dataset.k, wt = new Date(d).toLocaleDateString("de-DE", { weekday: "short" });
+  const z = ev.target.closest("button.zeit");
+  if (z) { const neu = prompt(`Abholzeit für ${kind} am ${wt} (HH:MM) – nur für diesen Tag`, z.dataset.bis || "16:00"); if (neu === null) return;
+    if (!/^\d{1,2}:\d{2}$/.test(neu.trim())) { faSt("Bitte Uhrzeit als HH:MM."); return; }
+    const w = row.querySelector("button.w"); await faPost({ datum: d, kind, wer: w.dataset.ausnahme === "1" && w.dataset.status === "abholen" ? w.dataset.wer : "", bis: neu.trim(), von }); return; }
+  const w = ev.target.closest("button.w");
+  if (w) { const P = (FA && FA.personen) || ["Tobi", "Julia"]; const folge = [...P, "zuhause", "plan"]; const cur = w.dataset.status === "zuhause" ? "zuhause" : (w.dataset.ausnahme === "1" ? w.dataset.wer : "plan");
+    const next = folge[(folge.indexOf(cur) + 1) % folge.length];
+    if (next === "plan") { await faPost({ datum: d, kind, loeschen: true, von }); return; }
+    const text = prompt(next === "zuhause" ? `${kind} bleibt am ${wt} zu Hause – Grund?` : `${next} holt ${kind} am ${wt} ab – Grund (optional)?`, ""); if (text === null) return;
+    await faPost({ datum: d, kind, wer: next, text, von }); }
+});
 async function ladenFamilie() { try { const r = await fetch("familie.json", { cache: "no-store" }); if (r.ok) FA = await r.json(); } catch (e) {} renderFamilie(FA); }
 ladenFamilie(); setInterval(ladenFamilie, 60e3);
 
