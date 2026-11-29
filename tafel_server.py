@@ -528,6 +528,10 @@ textarea{width:100%;box-sizing:border-box}
   <h2>Schließtage / Ferien</h2><div id="schliess"></div>
   <form id="sf"><div class="row"><input type="date" id="s-von" required><input type="date" id="s-bis"></div><div class="row"><select id="s-kind"><option value="">alle Kinder</option></select><input id="s-text" placeholder="z. B. Kita Schließtag"></div><button class="ok">Schließtag speichern</button></form>
   <h2>Betreuung (Name, Telefon)</h2><textarea id="betr" rows="3" placeholder="Oma Monika 0171…&#10;Familie Müller 0160…"></textarea>
+  <h2>Sparplan Kinder</h2>
+  <div class="plan"><b>p.a.</b><input type="number" step="0.5" id="sp-rendite" placeholder="Rendite %" style="grid-column:2/4"></div>
+  <div id="spar"></div>
+  <ul id="spar-prog" class="hint"></ul>
   <div class="btns"><button class="ok" id="save">Einstellungen speichern</button></div>
   <div class="st" id="st2"></div>
 </div>
@@ -583,6 +587,12 @@ function render() {
   document.querySelectorAll("[data-sdel]").forEach(b => b.onclick = () => { C.schliesstage.splice(+b.dataset.sdel, 1); render(); });
   document.getElementById("s-kind").innerHTML = `<option value="">alle Kinder</option>` + C.kinder.map(k => `<option>${esc(k.name)}</option>`).join("");
   document.getElementById("betr").value = (C.betreuung || []).map(b => [b.name, b.tel].filter(Boolean).join(" ")).join("\n");
+  const SP = C.sparplan || {rendite_pct: 5, kinder: {}}; document.getElementById("sp-rendite").value = SP.rendite_pct || 5;
+  document.getElementById("spar").innerHTML = C.kinder.map(k => { const x = (SP.kinder || {})[k.name] || {}; return `<div style="margin:.6rem 0 .2rem"><b>${esc(k.name)}</b></div>
+    <div class="plan"><b>geb.</b><input type="date" value="${esc(x.geburt || "")}" data-spg="${esc(k.name)}" style="grid-column:2/4"></div>
+    <div class="plan"><b>Stand</b><input type="number" step="0.01" inputmode="decimal" value="${x.stand ?? ""}" data-sps="${esc(k.name)}" placeholder="€ heute"><input type="date" value="${esc(x.stand_datum || "")}" data-spd="${esc(k.name)}"></div>
+    <div class="plan"><b>Rate</b><input type="number" step="1" inputmode="numeric" value="${x.rate ?? 100}" data-spr="${esc(k.name)}" placeholder="€/Monat"><input value="${esc(x.etfs || "")}" data-spe="${esc(k.name)}" placeholder="ETFs (Notiz)"></div>`; }).join("");
+  document.getElementById("spar-prog").innerHTML = (E.sparplan || []).map(k => `<li>${esc(k.kind)}: ${Math.round(k.stand).toLocaleString("de-DE")} € heute → mit 18 ca. ${Math.round(k.prognose["5"]).toLocaleString("de-DE")} € (5 %), eingezahlt ${Math.round(k.eingezahlt).toLocaleString("de-DE")} €${k.achtzehn ? "" : " – Geburtsdatum fehlt"}</li>`).join("");
 }
 document.getElementById("sf").onsubmit = (e) => { e.preventDefault(); const C = D.config; const von = document.getElementById("s-von").value; if (!von) return; (C.schliesstage = C.schliesstage || []).push({von, bis: document.getElementById("s-bis").value || von, kind: document.getElementById("s-kind").value, text: document.getElementById("s-text").value}); document.getElementById("s-von").value = document.getElementById("s-bis").value = document.getElementById("s-text").value = ""; render(); st("Noch nicht gespeichert – unten auf ‚Einstellungen speichern' tippen.", "st2"); };
 document.getElementById("save").onclick = async () => {
@@ -596,6 +606,8 @@ document.getElementById("save").onclick = async () => {
   C.kinder = C.kinder.filter(k => k.name);
   C.stundenplan = {}; document.querySelectorAll("[data-sp]").forEach(i => { const [p, w] = i.dataset.sp.split("|"); if (i.value.trim()) (C.stundenplan[p] = C.stundenplan[p] || {})[w] = i.value.trim(); });
   C.mitnehmen = {}; document.querySelectorAll("[data-mit]").forEach(i => C.mitnehmen[i.dataset.mit] = i.value.split(",").map(x => x.trim()).filter(Boolean));
+  C.sparplan = {rendite_pct: parseFloat(document.getElementById("sp-rendite").value) || 5, kinder: {}};
+  document.querySelectorAll("[data-spg]").forEach(i => { const n = i.dataset.spg; C.sparplan.kinder[n] = {geburt: i.value, stand: parseFloat(document.querySelector(`[data-sps="${n}"]`).value) || 0, stand_datum: document.querySelector(`[data-spd="${n}"]`).value || new Date().toISOString().slice(0, 10), rate: parseFloat(document.querySelector(`[data-spr="${n}"]`).value) || 0, etfs: document.querySelector(`[data-spe="${n}"]`).value.trim()}; });
   C.betreuung = document.getElementById("betr").value.split("\n").map(l => l.trim()).filter(Boolean).map(l => { const m = l.match(/^(.*?)\s*(\+?[\d\s\/-]{6,})?$/); return {name: (m && m[1] || l).trim(), tel: (m && m[2] || "").trim()}; });
   const j = await post("config", {config: C, von: wer()}); if (j) { D = j; render(); st("Gespeichert.", "st2"); }
 };
@@ -786,6 +798,9 @@ class H(http.server.SimpleHTTPRequestHandler):
                                 aend.append(f"{k['name']} {w} " + (f"{n.get('bis') or '–'} {n.get('wer') or 'niemand'}" if n else "kein Abholen"))
                     if (c.get("stundenplan") or {}) != (alt.get("stundenplan") or {}): aend.append("Stundenplan")
                     if (c.get("schliesstage") or []) != (alt.get("schliesstage") or []): aend.append("Schließtage")
+                    for n, k in ((c.get("sparplan") or {}).get("kinder") or {}).items():
+                        a = ((alt.get("sparplan") or {}).get("kinder") or {}).get(n) or {}
+                        if (k.get("stand"), k.get("rate")) != (a.get("stand"), a.get("rate")): aend.append(f"Sparplan {n}: {k.get('stand')} € · {k.get('rate')} €/Monat")
                     FAMILIE.config_speichern(c)
                     if aend: push_sofort(von, f"{von}: Wochenplan geändert", "; ".join(aend)[:300], url="familie/")
                     out = self._familie_out(reply="gespeichert" + (f" – {len(aend)} Änderung(en) gemeldet" if aend else ""))

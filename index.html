@@ -195,6 +195,8 @@ body[data-tab="essen"] .seite-familie, body[data-tab="energie"] .seite-familie, 
 .fa .kind { display: grid; grid-template-columns: 4em 1fr auto; gap: .8em; align-items: center; padding: .3em 0; font-size: 1.05em; } .fa .kind b { font-weight: 700; } .fa .kind .s { color: var(--muted); font-size: .85em; } .fa .kind .s em { font-style: normal; color: var(--bad); font-weight: 600; }
 .fa .kind .w { font: inherit; font-family: var(--mono); font-weight: 700; padding: .2em .6em; border: 0; border-radius: 999px; background: var(--soft); color: var(--fg); font-size: .85em; cursor: pointer; }
 .fa .kind .zeit { font: inherit; font-weight: 700; font-size: .95em; padding: .05em .4em; border: 1.5px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--fg); cursor: pointer; } .fa .kind .zeit.ge { border-color: var(--warn); background: #fff8dc; }
+.fa .spar { display: grid; grid-template-columns: 4em 1fr auto; gap: .8em; align-items: center; padding: .5em 0; border-bottom: 1px solid var(--line); } .fa .spar b { font-weight: 700; } .fa .spar .s { color: var(--muted); font-size: .82em; line-height: 1.45; } .fa .spar .s span { font-family: var(--mono); color: var(--fg); }
+.fa .spar .p { text-align: right; } .fa .spar .p b { font-family: var(--mono); font-size: 1.15em; display: block; } .fa .spar .p small { color: var(--muted); font-size: .72em; white-space: nowrap; }
 .fa .fa-st { color: var(--muted); font-size: .85em; min-height: 1.2em; margin-top: .4em; } .fa .kind .w.offen { background: var(--bad); color: #fff; } .fa .kind .w.zu { background: var(--line); color: var(--muted); }
 .fa .mit { font-size: .85em; color: var(--muted); padding: .2em 0 0; }
 .fa .schule { font-size: .8em; color: var(--muted); padding: .25em 0 .1em; display: flex; flex-wrap: wrap; gap: .3em .7em; align-items: baseline; } .fa .schule b { color: var(--fg); font-weight: 600; } .fa .schule span { font-family: var(--mono); background: var(--soft); padding: .1em .45em; border-radius: 6px; white-space: nowrap; } .fa .schule i { font-style: normal; font-weight: 600; color: var(--fg); margin-left: auto; }
@@ -378,7 +380,7 @@ body[data-tab="essen"] .seite-energie, body[data-tab="essen"] .seite-einkauf, bo
   .fz .n small .ort, .fz .st small.s2, .fz .st small.akku { display: none; }
   .fz .n, .fz .st { white-space: nowrap; }
   .pendel a { padding: .25em 0; } .pendel .pz { font-size: 1.25em; }
-  .fa { gap: 1.4em; } .fa .tag { padding: .3em 0; } .fa .schule { font-size: .72em; } .fa .kind { padding: .15em 0; font-size: .95em; } .fa .termin { padding: .25em 0; } .fa .hint { display: none; } .fa .offen { padding: .5em .8em; margin-bottom: .7em; font-size: .82em; }
+  .fa { gap: 1.4em; } .fa .tag { padding: .3em 0; } .fa .schule { font-size: .72em; } .fa .spar { padding: .3em 0; } .fa .spar .s { font-size: .74em; } .fa .kind { padding: .15em 0; font-size: .95em; } .fa .termin { padding: .25em 0; } .fa .hint { display: none; } .fa .offen { padding: .5em .8em; margin-bottom: .7em; font-size: .82em; }
   .es { gap: 1.6em; } .es .tag { padding: .3em 0; gap: .7em; } .es .tag .g { font-size: 1.05em; } .es .tag .wt { font-size: 1em; } .es .zut { margin-top: .6em; font-size: .8em; } .es .hint { display: none; } .es .naechste .tag { padding: .22em 0; } .es-btns { margin-top: .5em; } .es-btns button { font-size: .75em; padding: .4em .7em; } .es .zut { display: none; }
   .weg { margin-top: .4em; padding-top: .35em; gap: .1em .6em; } .weg span.full:last-child { display: none; }
   .pendel .warn { font-size: .85em; padding: .2em 0; }
@@ -615,6 +617,8 @@ body[data-tab="essen"] .seite-energie, body[data-tab="essen"] .seite-einkauf, bo
       <div class="offen" id="fa-offen"></div>
       <h2>Termine <span>3 Wochen</span></h2>
       <div id="fa-termine"></div>
+      <h2 style="margin-top:1.6em">Sparplan Kinder <span id="fa-spar-info"></span></h2>
+      <div id="fa-spar"></div>
       <div class="hint">Uhrzeit antippen = Abholzeit für diesen Tag ändern · Namen antippen = wechselt Tobi → Julia → 🏠 → Wochenplan · jede Änderung geht per Push an die andere Person · Wochenplan, Termine und Stundenplan unter …/familie/</div>
     </div>
   </section>
@@ -1203,6 +1207,10 @@ function renderFamilie(F) {
   const term = F.termine.filter(t => t.relevant || t.wer !== "offen").slice(0, klein ? 5 : 9);
   document.getElementById("fa-termine").innerHTML = term.length ? term.map(t => `<div class="termin"><div class="z">${t.wt} ${fmt(t.datum)}<br>${t.zeit || ""}</div><div class="t">${esc(t.titel)}${t.betreuung ? "<small>👶 Betreuung nötig</small>" : ""}</div><span class="w ${t.wer === "offen" ? "offen" : ""}">${t.wer === "offen" ? "?" : t.wer === "TJ" ? "beide" : esc(t.wer_name || t.wer)}</span></div>`).join("") : "<div class='hint'>Keine Termine in den nächsten drei Wochen.</div>";
   stand.textContent = F.offen.length ? `${F.offen.length} offen` : "Alles geklärt";
+  const eur = (v) => Math.round(v).toLocaleString("de-DE") + " €";
+  const sp = F.sparplan || [];
+  document.getElementById("fa-spar-info").textContent = sp.length ? `${sp[0].rendite_pct} % p.a. angenommen` : "";
+  document.getElementById("fa-spar").innerHTML = sp.map(k => { const r = String(k.rendite_pct).replace(/\.0$/, ""); return `<div class="spar"><b>${esc(k.kind)}</b><div class="s"><span>${eur(k.stand)}</span> heute${k.alter != null ? ` (${k.alter} J.)` : ""} · <span>${eur(k.rate)}</span>/Monat${k.achtzehn ? ` · noch ${k.jahre} Jahre` : " · Geburtsdatum fehlt"}<br>eingezahlt bis 18: ${eur(k.eingezahlt)} · bei 3 %: ${eur(k.prognose["3"])} · bei 7 %: ${eur(k.prognose["7"])}</div><div class="p"><b>${eur(k.prognose[r] || k.prognose["5"])}</b><small>mit 18 bei ${r} %</small></div></div>`; }).join("") || "<div class='hint'>Sparplan unter …/familie/ → Einstellungen eintragen.</div>";
 }
 let FA = null;
 const faSt = (t) => { document.getElementById("fa-st").textContent = t || ""; };

@@ -36,6 +36,10 @@ STANDARD = {
     "mitnehmen": {"Mo": [], "Di": ["Noam: Sportbeutel"], "Mi": [], "Do": ["Ella: Turnbeutel"], "Fr": [], "Sa": [], "So": []},
     "schliesstage": [],
     "betreuung": [],
+    # Sparpläne der Kinder (ETF-Sparplan, 100 €/Monat je Kind); Stand monatlich pflegen, Geburtsdatum für die Rechnung bis 18
+    "sparplan": {"rendite_pct": 5.0, "kinder": {
+        "Noam": {"geburt": "2019-06-01", "stand": 1572, "stand_datum": "2026-11-29", "rate": 100, "etfs": "FTSE All-World 50 · MSCI World Small Cap 20 · MSCI EM 30"},
+        "Ella": {"geburt": "2021-06-01", "stand": 1556, "stand_datum": "2026-11-29", "rate": 100, "etfs": "Core MSCI World 50 · MSCI World Small Cap 20 · MSCI EM 30"}}},
     "hinweis": "Standardwerte – bitte auf der Handy-Seite unter Einstellungen anpassen.",
 }
 
@@ -69,8 +73,20 @@ def config():
         out.setdefault("stundenplan", {})["Tobi"] = STANDARD["stundenplan"]["Tobi"]
     return out
 
+def sparplan_verlauf(c):
+    """Jeden neuen Stand (Kind, Datum, Betrag) merken – Mongo `familie_sparplan`, sonst Datei."""
+    try:
+        for name, k in ((c.get("sparplan") or {}).get("kinder") or {}).items():
+            if not k.get("stand_datum") or k.get("stand") in (None, ""): continue
+            doc = {"kind": name, "datum": k["stand_datum"], "stand": float(k["stand"]), "rate": float(k.get("rate") or 0)}
+            if MONGO: _db()["familie_sparplan"].replace_one({"kind": name, "datum": k["stand_datum"]}, doc, upsert=True)
+            else:
+                d = _file(); lst = [x for x in d.get("sparplan_verlauf", []) if not (x["kind"] == name and x["datum"] == k["stand_datum"])]; lst.append(doc); d["sparplan_verlauf"] = lst; _file_save(d)
+    except Exception as e: print("sparplan verlauf:", e, file=sys.stderr)
+
 def config_speichern(c):
     c = {k: v for k, v in c.items() if k != "hinweis"}
+    sparplan_verlauf(c)
     if MONGO:
         try: _db()["config"].replace_one({"_id": "familie"}, {"_id": "familie", "wert": c}, upsert=True); return
         except Exception as e: print("familie config speichern:", e, file=sys.stderr)
@@ -214,6 +230,27 @@ def _konflikt(cfg, person, d, bis):
             return f"{person} hat {b['von']}–{b['bis']} {b['text']}".strip()
     return None
 
+def sparplan(cfg):
+    """Prognose je Kind bis zum 18. Geburtstag: Endwert bei 3/5/7 % p.a. (monatliche Verzinsung), eingezahlte Summe, Alter heute."""
+    sp = cfg.get("sparplan") or {}; heute = dt.date.today(); out = []
+    for name, k in (sp.get("kinder") or {}).items():
+        try: geb = dt.date.fromisoformat(k.get("geburt"))
+        except Exception: geb = None
+        stand, rate = float(k.get("stand") or 0), float(k.get("rate") or 0)
+        if geb:
+            achtzehn = geb.replace(year=geb.year + 18); n = max(0, (achtzehn.year - heute.year) * 12 + achtzehn.month - heute.month)
+            alter = (heute - geb).days / 365.25
+        else: achtzehn, n, alter = None, 0, None
+        prog = {}
+        for pct in (3, 5, 7, float(sp.get("rendite_pct") or 5)):
+            r = pct / 100 / 12
+            fv = stand * (1 + r) ** n + (rate * (((1 + r) ** n - 1) / r) if r else rate * n)
+            prog[str(pct).rstrip("0").rstrip(".")] = round(fv)
+        out.append({"kind": name, "stand": stand, "stand_datum": k.get("stand_datum"), "rate": rate, "geburt": k.get("geburt"), "alter": round(alter, 1) if alter is not None else None,
+                    "achtzehn": achtzehn.isoformat() if achtzehn else None, "monate": n, "jahre": round(n / 12, 1), "eingezahlt": round(stand + rate * n),
+                    "prognose": prog, "rendite_pct": float(sp.get("rendite_pct") or 5), "etfs": k.get("etfs")})
+    return out
+
 def export(outp=None, days=14):
     cfg = config(); heute = dt.date.today(); now = dt.datetime.now()
     ausn = {(a["datum"], a["kind"]): a for a in ausnahmen() if a.get("datum", "") >= (heute - dt.timedelta(days=1)).isoformat()}
@@ -256,7 +293,7 @@ def export(outp=None, days=14):
                     at = dt.datetime.combine(d, dt.time(0)) + dt.timedelta(minutes=hh - 30)
                     erinn.append({"key": f"abh|{t['datum']}|{e['kind']}", "at": at.isoformat(timespec="minutes"), "an": e["wer"], "titel": f"{e['kind']} abholen",
                                   "text": f"{e['bis']} {e['einrichtung']}" + (f" – {e['text']}" if e.get("text") else "")})
-    out = {"updated": now.isoformat(timespec="minutes"), "kinder": [k["name"] for k in cfg.get("kinder", [])], "personen": cfg.get("personen", []), "kuerzel": cfg.get("kuerzel", {}),
+    out = {"updated": now.isoformat(timespec="minutes"), "kinder": [k["name"] for k in cfg.get("kinder", [])], "personen": cfg.get("personen", []), "kuerzel": cfg.get("kuerzel", {}), "sparplan": sparplan(cfg),
            "hinweis": cfg.get("hinweis"), "tage": tage, "termine": term, "offen": offen, "erinnerungen": erinn, "betreuung": cfg.get("betreuung", []),
            "schliesstage": [s for s in cfg.get("schliesstage", []) if (s.get("bis") or s.get("von", "")) >= heute.isoformat()]}
     if outp:
