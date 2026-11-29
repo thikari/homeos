@@ -233,6 +233,11 @@ def _konflikt(cfg, person, d, bis):
 def sparplan(cfg):
     """Prognose je Kind bis zum 18. Geburtstag: Endwert bei 3/5/7 % p.a. (monatliche Verzinsung), eingezahlte Summe, Alter heute."""
     sp = cfg.get("sparplan") or {}; heute = dt.date.today(); out = []
+    verlauf = {}
+    try:
+        rows = list(_db()["familie_sparplan"].find({}, {"_id": 0})) if MONGO else _file().get("sparplan_verlauf", [])
+        for r in sorted(rows, key=lambda r: r["datum"]): verlauf.setdefault(r["kind"], []).append({"datum": r["datum"], "stand": r["stand"]})
+    except Exception as e: print("sparplan verlauf lesen:", e, file=sys.stderr)
     for name, k in (sp.get("kinder") or {}).items():
         try: geb = dt.date.fromisoformat(k.get("geburt"))
         except Exception: geb = None
@@ -242,13 +247,19 @@ def sparplan(cfg):
             alter = (heute - geb).days / 365.25
         else: achtzehn, n, alter = None, 0, None
         prog = {}
-        for pct in (3, 5, 7, float(sp.get("rendite_pct") or 5)):
+        def fv(pct, m):
             r = pct / 100 / 12
-            fv = stand * (1 + r) ** n + (rate * (((1 + r) ** n - 1) / r) if r else rate * n)
-            prog[str(pct).rstrip("0").rstrip(".")] = round(fv)
+            return stand * (1 + r) ** m + (rate * (((1 + r) ** m - 1) / r) if r else rate * m)
+        for pct in (3, 5, 7, float(sp.get("rendite_pct") or 5)):
+            prog[str(pct).rstrip("0").rstrip(".")] = round(fv(pct, n))
+        # Verlaufskurve (vierteljährlich) für die Grafik: eingezahlt, 3 %, Annahme, 7 %
+        ann = float(sp.get("rendite_pct") or 5); kurve = []
+        for m in range(0, n + 1, 3) if n else [0]:
+            kurve.append({"m": m, "ein": round(stand + rate * m), "u": round(fv(3, m)), "w": round(fv(ann, m)), "o": round(fv(7, m))})
+        if n and kurve[-1]["m"] != n: kurve.append({"m": n, "ein": round(stand + rate * n), "u": round(fv(3, n)), "w": round(fv(ann, n)), "o": round(fv(7, n))})
         out.append({"kind": name, "stand": stand, "stand_datum": k.get("stand_datum"), "rate": rate, "geburt": k.get("geburt"), "alter": round(alter, 1) if alter is not None else None,
                     "achtzehn": achtzehn.isoformat() if achtzehn else None, "monate": n, "jahre": round(n / 12, 1), "eingezahlt": round(stand + rate * n),
-                    "prognose": prog, "rendite_pct": float(sp.get("rendite_pct") or 5), "etfs": k.get("etfs")})
+                    "prognose": prog, "rendite_pct": float(sp.get("rendite_pct") or 5), "etfs": k.get("etfs"), "kurve": kurve, "verlauf": verlauf.get(name, [])})
     return out
 
 def export(outp=None, days=14):
