@@ -183,6 +183,25 @@ body[data-tab="einkauf"] .seite-mobil { display: none; }
 body[data-tab="haushalt"] .seite-haushalt { display: block; }
 body[data-tab="haushalt"] .seite-energie, body[data-tab="haushalt"] .seite-einkauf, body[data-tab="haushalt"] .seite-mobil { display: none; }
 body[data-tab="einkauf"] .seite-haushalt, body[data-tab="mobil"] .seite-haushalt { display: none; }
+.seite-heute { display: none; }
+body[data-tab="heute"] .seite-heute { display: block; }
+body[data-tab="heute"] .seite-energie, body[data-tab="heute"] .seite-einkauf, body[data-tab="heute"] .seite-mobil, body[data-tab="heute"] .seite-haushalt, body[data-tab="heute"] .seite-essen, body[data-tab="heute"] .seite-familie { display: none; }
+/* Heute – Übersicht */
+.hu { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.2em; min-height: calc(100vh - 9em); align-content: start; }
+.hu .card { border: 1.5px solid var(--line); border-radius: 18px; padding: 1em 1.1em; min-height: 9em; display: flex; flex-direction: column; gap: .35em; background: var(--bg); }
+.hu .card h2 { margin: 0 0 .3em; font-size: .7em; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); font-weight: 600; display: flex; justify-content: space-between; gap: .5em; } .hu .card h2 span { font-weight: 500; letter-spacing: 0; text-transform: none; font-family: var(--mono); }
+.hu .card.dinner { grid-column: span 2; background: var(--soft); border-color: transparent; cursor: pointer; }
+.hu .dinner .g { font-size: 2.1em; font-weight: 800; letter-spacing: -.02em; line-height: 1.1; } .hu .dinner .g.leer { color: var(--muted); font-weight: 600; font-size: 1.5em; }
+.hu .dinner .z { color: var(--muted); font-size: .9em; line-height: 1.45; } .hu .dinner .m { margin-top: auto; font-size: .9em; color: var(--muted); } .hu .dinner .m b { color: var(--fg); font-weight: 600; }
+.hu .dinner input { font: inherit; font-size: 1.6em; font-weight: 800; width: 100%; box-sizing: border-box; padding: .2em .4em; border: 2px solid var(--bad); border-radius: 12px; background: var(--bg); color: var(--fg); } .hu .dinner input:focus { outline: none; }
+.hu .row { display: flex; justify-content: space-between; gap: .8em; align-items: baseline; padding: .25em 0; border-bottom: 1px solid var(--line); font-size: .98em; } .hu .row:last-child { border-bottom: 0; }
+.hu .row b { font-weight: 700; } .hu .row .r { font-family: var(--mono); color: var(--muted); white-space: nowrap; } .hu .row .r.good { color: var(--good); font-weight: 700; } .hu .row .r.bad { color: var(--bad); font-weight: 700; } .hu .row .r.warn { color: var(--warn); font-weight: 700; }
+.hu .big { font-size: 1.9em; font-weight: 800; letter-spacing: -.02em; line-height: 1; margin: .1em 0 .2em; font-variant-numeric: tabular-nums; } .hu .big small { font-size: .45em; font-weight: 600; color: var(--muted); margin-left: .25em; }
+.hu .ampel { display: inline-block; width: .55em; height: .55em; border-radius: 50%; margin-right: .35em; vertical-align: middle; } .hu .ampel.gruen { background: var(--good); } .hu .ampel.gelb { background: var(--warn); } .hu .ampel.rot { background: var(--bad); }
+.hu .muted { color: var(--muted); font-size: .9em; line-height: 1.45; } .hu .leer { color: var(--muted); font-size: .95em; }
+.hu .wx { display: flex; align-items: center; gap: .6em; font-size: 1em; } .hu .wx b { font-size: 1.6em; font-weight: 800; }
+.hu .offen { grid-column: 1 / -1; padding: .7em 1em; border-radius: 14px; background: var(--soft); font-size: .92em; line-height: 1.5; } .hu .offen b { color: var(--bad); }
+.hu .card.tap { cursor: pointer; }
 .seite-familie { display: none; }
 body[data-tab="familie"] .seite-familie { display: block; }
 body[data-tab="familie"] .seite-energie, body[data-tab="familie"] .seite-einkauf, body[data-tab="familie"] .seite-mobil, body[data-tab="familie"] .seite-haushalt, body[data-tab="familie"] .seite-essen { display: none; }
@@ -380,6 +399,7 @@ body[data-tab="essen"] .seite-energie, body[data-tab="essen"] .seite-einkauf, bo
   .fz .n small .ort, .fz .st small.s2, .fz .st small.akku { display: none; }
   .fz .n, .fz .st { white-space: nowrap; }
   .pendel a { padding: .25em 0; } .pendel .pz { font-size: 1.25em; }
+  .hu { gap: .7em; min-height: 0; } .hu .card { padding: .6em .8em; min-height: 6.5em; gap: .2em; font-size: .9em; } .hu .dinner .g { font-size: 1.7em; } .hu .big { font-size: 1.5em; } .hu .offen { padding: .45em .8em; font-size: .82em; }
   .fa { gap: 1.4em; } .fa .tag { padding: .3em 0; } .fa .schule { font-size: .72em; } .fa .spar { padding: .25em 0; gap: .6em; } .fa .spar .s { font-size: .72em; } .fa .sparchart { width: 170px; height: 62px; } .fa .spar .p b { font-size: 1em; } .fa .kind { padding: .15em 0; font-size: .95em; } .fa .termin { padding: .25em 0; } .fa .hint { display: none; } .fa .offen { padding: .5em .8em; margin-bottom: .7em; font-size: .82em; }
   .es { gap: 1.6em; } .es .tag { padding: .3em 0; gap: .7em; } .es .tag .g { font-size: 1.05em; } .es .tag .wt { font-size: 1em; } .es .zut { margin-top: .6em; font-size: .8em; } .es .hint { display: none; } .es .naechste .tag { padding: .22em 0; } .es-btns { margin-top: .5em; } .es-btns button { font-size: .75em; padding: .4em .7em; } .es .zut { display: none; }
   .weg { margin-top: .4em; padding-top: .35em; gap: .1em .6em; } .weg span.full:last-child { display: none; }
@@ -423,9 +443,10 @@ body[data-tab="essen"] .seite-energie, body[data-tab="essen"] .seite-einkauf, bo
   .einkauf { grid-template-columns: 1fr; gap: 1.6em; }
   .gruppen { grid-template-columns: 1fr; gap: 0; }
   .liste li { font-size: 1.1em; padding: .6em 0; }
+  .hu { grid-template-columns: 1fr; gap: .7em; min-height: 0; padding-bottom: 5em; } .hu .card { min-height: 0; padding: .8em .9em; } .hu .card.dinner { grid-column: 1 / -1; }
   .es { grid-template-columns: 1fr; gap: 1.6em; min-height: 0; } .fa { grid-template-columns: 1fr; gap: 1.6em; min-height: 0; } .fa .hint { display: none; } .es .hint { display: none; } .es .tag { grid-template-columns: 3.4em 1fr; }
   .tabs { left: 0; right: 0; bottom: 0; justify-content: center; gap: .5em; padding: .6em max(16px, env(safe-area-inset-right, 0px)) calc(.6em + env(safe-area-inset-bottom, 0px)); background: var(--bg); border-top: 1px solid var(--line); }
-  .tabs button { flex: 1 1 0; min-width: 0; max-width: 12em; padding: .7em .25em; font-size: .7em; letter-spacing: 0; white-space: nowrap; }
+  .tabs button { flex: 1 1 22%; min-width: 0; max-width: 12em; padding: .6em .25em; font-size: .72em; letter-spacing: 0; white-space: nowrap; }
   .stale { font-size: .78em; }
 }
 </style>
@@ -624,8 +645,31 @@ body[data-tab="essen"] .seite-energie, body[data-tab="essen"] .seite-einkauf, bo
   </section>
 </div>
 
+<div class="tafel seite-heute">
+  <header>
+    <div><div class="clock" id="clock7">--:--</div><div class="date" id="date7"></div></div>
+    <div class="wx" id="hu-wx"></div>
+  </header>
+  <section class="hu">
+    <div class="card dinner" id="hu-dinner" title="Antippen zum Ändern">
+      <h2>Abendessen heute <span id="hu-dinner-info">antippen zum Eintragen</span></h2>
+      <div class="g leer" id="hu-dinner-g">Was gibt's heute?</div>
+      <div class="z" id="hu-dinner-z"></div>
+      <div class="m" id="hu-dinner-m"></div>
+    </div>
+    <div class="card tap" data-go="energie"><h2>Energie <span id="hu-en-info"></span></h2><div id="hu-en"></div></div>
+    <div class="card tap" data-go="familie"><h2>Abholen heute <span id="hu-fa-info"></span></h2><div id="hu-fa"></div></div>
+    <div class="card tap" data-go="familie"><h2>Termine <span>nächste</span></h2><div id="hu-te"></div></div>
+    <div class="card tap" data-go="mobil"><h2>Unterwegs <span id="hu-mo-info"></span></h2><div id="hu-mo"></div></div>
+    <div class="card tap" data-go="einkauf"><h2>Einkauf <span id="hu-ek-info"></span></h2><div id="hu-ek"></div></div>
+    <div class="card tap" data-go="haushalt"><h2>Haushalt <span id="hu-hh-info"></span></h2><div id="hu-hh"></div></div>
+    <div class="offen" id="hu-offen" hidden></div>
+  </section>
+</div>
+
 <div class="tabs" role="tablist">
-  <button role="tab" aria-selected="true" data-tab="energie">Energie</button>
+  <button role="tab" aria-selected="true" data-tab="heute">Heute</button>
+  <button role="tab" aria-selected="false" data-tab="energie">Energie</button>
   <button role="tab" aria-selected="false" data-tab="einkauf">Einkauf</button>
   <button role="tab" aria-selected="false" data-tab="mobil">Mobil</button>
   <button role="tab" aria-selected="false" data-tab="haushalt">Haushalt</button>
@@ -1053,8 +1097,8 @@ function render(data) {
 function uhr() {
   const n = new Date();
   const t = n.toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" }), d = n.toLocaleDateString("de-DE", { weekday: "long", day: "numeric", month: "long" });
-  for (const id of ["clock", "clock2", "clock3", "clock4", "clock5", "clock6"]) document.getElementById(id).textContent = t;
-  for (const id of ["date", "date2", "date3", "date4", "date5", "date6"]) document.getElementById(id).textContent = d;
+  for (const id of ["clock", "clock2", "clock3", "clock4", "clock5", "clock6", "clock7"]) document.getElementById(id).textContent = t;
+  for (const id of ["date", "date2", "date3", "date4", "date5", "date6", "date7"]) document.getElementById(id).textContent = d;
 }
 function setTab(name) {
   document.body.dataset.tab = name;
@@ -1062,7 +1106,7 @@ function setTab(name) {
   try { localStorage.setItem("tab", name); } catch (e) {}
 }
 document.querySelectorAll(".tabs button").forEach(b => b.addEventListener("click", () => setTab(b.dataset.tab)));
-(function () { let t = "energie"; try { t = ["#einkauf", "#mobil", "#energie", "#haushalt", "#essen", "#familie"].includes(location.hash) ? location.hash.slice(1) : (localStorage.getItem("tab") || "energie"); } catch (e) {} setTab(t); })();
+(function () { let t = "heute"; try { t = ["#heute", "#einkauf", "#mobil", "#energie", "#haushalt", "#essen", "#familie"].includes(location.hash) ? location.hash.slice(1) : (localStorage.getItem("tab") || "heute"); } catch (e) {} setTab(t); })();
 
 // ---- Mobil ----
 let MOBIL = null;
@@ -1253,8 +1297,73 @@ document.querySelector(".seite-familie").addEventListener("click", async (ev) =>
     const text = prompt(next === "zuhause" ? `${kind} bleibt am ${wt} zu Hause – Grund?` : `${next} holt ${kind} am ${wt} ab – Grund (optional)?`, ""); if (text === null) return;
     await faPost({ datum: d, kind, wer: next, text, von }); }
 });
-async function ladenFamilie() { try { const r = await fetch("familie.json", { cache: "no-store" }); if (r.ok) FA = await r.json(); } catch (e) {} renderFamilie(FA); }
+async function ladenFamilie() { try { const r = await fetch("familie.json", { cache: "no-store" }); if (r.ok) FA = await r.json(); } catch (e) {} renderFamilie(FA); if (typeof renderHeute === "function") renderHeute(); }
 ladenFamilie(); setInterval(ladenFamilie, 60e3);
+// ---- Heute (Übersicht über alle Bereiche) ----
+function renderHeute() {
+  const $ = (id) => document.getElementById(id); if (!$("hu-dinner")) return;
+  const esc = (t) => String(t || "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  const fmtD = (iso) => { const d = new Date(iso); return d.getDate() + "." + (d.getMonth() + 1) + "."; };
+  const heute = new Date(); const isoHeute = heute.getFullYear() + "-" + String(heute.getMonth() + 1).padStart(2, "0") + "-" + String(heute.getDate()).padStart(2, "0");
+  const eur = (v) => Math.round(v).toLocaleString("de-DE") + " €";
+  // Wetter
+  const W = DATA && DATA.weather; const wx = $("hu-wx");
+  if (W && W.current) { const [ik, name] = wmo(W.current.weather_code); const d0 = W.daily || {}; wx.innerHTML = `<b>${Math.round(W.current.temperature_2m)}°</b><div class="muted">${name}${d0.temperature_2m_max ? `<br>${Math.round(d0.temperature_2m_min[0])}° / ${Math.round(d0.temperature_2m_max[0])}°${d0.precipitation_probability_max && d0.precipitation_probability_max[0] >= 30 ? " · ☔ " + d0.precipitation_probability_max[0] + " %" : ""}` : ""}</div>`; } else wx.innerHTML = "";
+  // Abendessen
+  if (!$("hu-dinner").querySelector("input")) {
+    const T = ES && ES.diese ? ES.diese.tage.find(t => t.datum === isoHeute) : null;
+    const alle = ES ? [...(ES.diese ? ES.diese.tage : []), ...(ES.naechste ? ES.naechste.tage : [])] : []; const i = alle.findIndex(t => t.datum === isoHeute); const M = i >= 0 ? alle[i + 1] : null;
+    $("hu-dinner-g").textContent = T && T.gericht ? T.gericht : "Was gibt's heute?"; $("hu-dinner-g").className = "g" + (T && T.gericht ? "" : " leer");
+    $("hu-dinner-z").textContent = T && T.zutaten && T.zutaten.length ? T.zutaten.join(" · ") : "";
+    $("hu-dinner-m").innerHTML = M ? `Morgen: <b>${M.gericht ? esc(M.gericht) : "noch offen"}</b>` : "";
+    $("hu-dinner-info").textContent = T && T.gericht ? "antippen zum Ändern" : "antippen zum Eintragen";
+  }
+  // Energie
+  const L = (DATA && DATA.live) || {}, TD = (DATA && DATA.today) || {}; const amp = L.ampel ? `<span class="ampel ${L.ampel === "gruen" || L.ampel === "grün" ? "gruen" : L.ampel === "gelb" ? "gelb" : "rot"}"></span>` : "";
+  $("hu-en").innerHTML = L.price_ct != null ? `<div class="big">${amp}${L.price_ct.toFixed(1).replace(".", ",")}<small>ct/kWh</small></div><div class="row"><span>Heute</span><span class="r">${TD.strom_kwh != null ? TD.strom_kwh.toFixed(1).replace(".", ",") + " kWh" : "–"}${L.power_w != null ? " · " + Math.round(L.power_w) + " W" : ""}</span></div>${DATA.month && DATA.month.strom_kwh != null ? `<div class="row"><span>Monat</span><span class="r">${Math.round(DATA.month.strom_kwh)} kWh</span></div>` : ""}` : `<div class="leer">Keine Energiedaten</div>`;
+  $("hu-en-info").textContent = L.ampel ? ("Ampel " + L.ampel) : "";
+  // Abholen heute
+  const FT = FA && FA.tage ? FA.tage.find(t => t.datum === isoHeute) : null;
+  if (FT) { const ks = FT.kinder.filter(k => k.status !== "frei");
+    $("hu-fa").innerHTML = (ks.length ? ks.map(k => `<div class="row"><b>${esc(k.kind)}</b><span class="r ${k.status === "offen" ? "bad" : k.konflikt ? "warn" : ""}">${k.status === "zuhause" ? "🏠 zu Hause" : k.status === "zu" ? esc(k.text) : (k.bis || "") + " · " + (k.wer || "?")}</span></div>`).join("") : `<div class="leer">Heute kein Abholen</div>`)
+      + Object.entries(FT.schule || {}).map(([p, sch]) => `<div class="row"><span>🏫 ${esc(p)}</span><span class="r">${sch.von}–${sch.bis}</span></div>`).join("") + (FT.mitnehmen && FT.mitnehmen.length ? `<div class="muted">🎒 ${esc(FT.mitnehmen.join(" · "))}</div>` : "");
+    const FM = FA.tage[FA.tage.indexOf(FT) + 1]; $("hu-fa-info").textContent = FM && FM.mitnehmen && FM.mitnehmen.length ? "morgen: " + FM.mitnehmen.join(", ") : ""; }
+  else $("hu-fa").innerHTML = `<div class="leer">Keine Familiendaten</div>`;
+  // Termine
+  const TE = (FA && FA.termine ? FA.termine.filter(t => t.datum >= isoHeute) : (DATA.events || []).map(e => ({ datum: e.date, zeit: e.time, titel: e.title, wer: "" }))).slice(0, 4);
+  $("hu-te").innerHTML = TE.length ? TE.map(t => `<div class="row"><span><b>${t.datum === isoHeute ? "Heute" : fmtD(t.datum)}</b> ${t.zeit ? t.zeit + " " : ""}${esc(t.titel)}</span><span class="r ${t.wer === "offen" && t.relevant ? "bad" : ""}">${t.wer === "offen" ? (t.relevant ? "?" : "") : t.wer === "TJ" ? "beide" : esc(t.wer_name || t.wer || "")}</span></div>`).join("") : `<div class="leer">Nichts anstehend</div>`;
+  // Mobil
+  if (MOBIL) { const age = MOBIL.updated ? Math.round((heute - new Date(MOBIL.updated)) / 60000) : 0;
+    const deps = (MOBIL.departures || []).map(d => ({ ...d, left: d.countdown - age })).filter(d => d.left >= 0 && d.stop === "Franklin Mitte").slice(0, 3);
+    const P = MOBIL.pendel; const pz = (r) => r && r.min != null ? `<span class="r ${r.stau_min == null ? "" : r.stau_min <= 3 ? "good" : r.stau_min <= 10 ? "warn" : "bad"}">${r.min} min${r.stau_min ? " · +" + r.stau_min : ""}</span>` : `<span class="r">–</span>`;
+    $("hu-mo").innerHTML = (P && P.hin ? `<div class="row"><span>🚗 ${esc(P.ziel || "Schule")}</span>${pz(P.hin)}</div><div class="row"><span>🚗 zurück</span>${pz(P.rueck)}</div>` : "") + (deps.length ? deps.map(d => `<div class="row"><span><b>${esc(d.line)}</b> → ${esc(richtung(d.dir))}</span><span class="r ${d.left <= 3 ? "good" : ""}">${d.left <= 0 ? "jetzt" : d.left + " min"}</span></div>`).join("") : `<div class="muted">Keine Abfahrten Franklin Mitte</div>`);
+    const warn = (P && P.warnungen || []).length; $("hu-mo-info").textContent = warn ? `⚠ ${warn} Meldung${warn > 1 ? "en" : ""}` : ""; }
+  else $("hu-mo").innerHTML = `<div class="leer">Keine Verkehrsdaten</div>`;
+  // Einkauf
+  if (EINKAUF) { const items = (EINKAUF.items || []).filter(i => !i.done); const ue = EINKAUF.uebernahme || {}; const wer = [...new Set(Object.values(ue).map(u => u && u.wer).filter(Boolean))];
+    $("hu-ek").innerHTML = items.length ? `<div class="big">${items.length}<small>${items.length === 1 ? "Artikel" : "Artikel"}</small></div><div class="muted">${esc(items.slice(0, 6).map(i => i.name).join(" · "))}${items.length > 6 ? " …" : ""}</div>` : `<div class="leer">Liste ist leer</div>`;
+    $("hu-ek-info").textContent = wer.length ? wer.join(" & ") + " kauft ein" : ""; }
+  // Haushalt
+  if (typeof HH !== "undefined" && HH && HH.monat) { const m = HH.monat, pct = HH.budget ? Math.round(m.eur / HH.budget * 100) : null;
+    $("hu-hh").innerHTML = `<div class="big">${eur(m.eur)}<small>von ${eur(HH.budget)}</small></div><div class="row"><span>Soll bis heute</span><span class="r ${m.soll_bis_heute != null && m.eur > m.soll_bis_heute ? "bad" : "good"}">${m.soll_bis_heute != null ? eur(m.soll_bis_heute) : "–"}</span></div>${m.prognose != null ? `<div class="row"><span>Prognose Monat</span><span class="r ${m.prognose > HH.budget ? "bad" : ""}">${eur(m.prognose)}</span></div>` : ""}`;
+    $("hu-hh-info").textContent = pct != null ? pct + " %" : ""; }
+  else $("hu-hh").innerHTML = `<div class="leer">Noch keine Ausgaben</div>`;
+  // Offen
+  const off = FA && FA.offen ? FA.offen.slice(0, 3) : []; const oEl = $("hu-offen"); oEl.hidden = !off.length; oEl.innerHTML = off.map(o => `<div><b>${fmtD(o.datum)}</b> ${esc(o.text)}</div>`).join("");
+}
+document.querySelectorAll(".hu .card.tap").forEach(c => c.addEventListener("click", () => setTab(c.dataset.go)));
+document.getElementById("hu-dinner").addEventListener("click", () => {
+  const g = document.getElementById("hu-dinner-g"); if (g.querySelector("input")) return;
+  const alt = g.classList.contains("leer") ? "" : g.textContent; g.innerHTML = `<input list="es-dl" value="${alt.replace(/"/g, "&quot;")}" placeholder="Gericht …" enterkeyhint="done" autocomplete="off">`;
+  const inp = g.querySelector("input"); inp.focus(); inp.select(); let fertig = false;
+  const zu = () => { g.innerHTML = ""; renderHeute(); };
+  const speichern = async () => { if (fertig) return; fertig = true; const neu = inp.value.trim(); if (neu === alt) { zu(); return; }
+    const heute = new Date(); const iso = heute.getFullYear() + "-" + String(heute.getMonth() + 1).padStart(2, "0") + "-" + String(heute.getDate()).padStart(2, "0");
+    g.innerHTML = "…"; await esPost("set", { datum: iso, gericht: neu, wer: (window.einkaufWer && window.einkaufWer()) || "Tafel" }); await ladenEssen(); zu(); };
+  inp.addEventListener("blur", speichern); inp.addEventListener("keydown", (e) => { if (e.key === "Enter") inp.blur(); if (e.key === "Escape") { fertig = true; zu(); } });
+});
+setInterval(renderHeute, 20e3); setTimeout(renderHeute, 1500); setTimeout(renderHeute, 4000);
+
 
 // Essensplan direkt auf der Tafel/dem Handy bearbeiten: Tag antippen → Gericht eintippen
 const esSt = (t) => { document.getElementById("es-st").textContent = t || ""; };
@@ -1329,7 +1438,7 @@ window.EK_DEVICE = "tafel"; if (window.initEinkauf) initEinkauf({ mount: documen
 let DATA = { live:{}, month:null, events:[] };
 async function laden() {
   try { const r = await fetch("data.json", { cache: "no-store" }); if (r.ok) DATA = await r.json(); } catch (e) {}
-  render(DATA);
+  render(DATA); if (typeof renderHeute === "function") renderHeute();
 }
 uhr(); laden();
 // Hausgeld / WEG-Abrechnung (weg.json, von Hand gepflegt)
