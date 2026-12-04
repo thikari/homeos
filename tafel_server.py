@@ -256,6 +256,32 @@ def familie_erinnerungen():
         time.sleep(60)
 threading.Thread(target=familie_erinnerungen, daemon=True).start()
 
+def essen_autoplan():
+    """Sonntags (ESSEN_AUTOPLAN_UHR, Standard 17:00): nächste Woche automatisch planen, Zutaten melden – ESSEN_AUTOPLAN=0 schaltet ab."""
+    import datetime as _dt
+    while True:
+        try:
+            if os.environ.get("ESSEN_AUTOPLAN", "1") != "0":
+                now = _dt.datetime.now(); uhr = os.environ.get("ESSEN_AUTOPLAN_UHR", "17:00")
+                if now.weekday() == int(os.environ.get("ESSEN_AUTOPLAN_TAG", "6")) and now.strftime("%H:%M") >= uhr:
+                    key = "essen|" + now.date().isoformat()
+                    try: gesendet = set(json.load(open(GESENDET_FILE)))
+                    except Exception: gesendet = set()
+                    if key not in gesendet:
+                        with LOCK:
+                            naechste = now.date() + _dt.timedelta(days=7)
+                            neu = ESSEN.autoplan(naechste)
+                            p = ESSEN.plan(naechste); zut = ESSEN.zutaten(woche=naechste.isoformat(), ab_heute=False)
+                            try: ESSEN.export(os.path.join(ROOT, "essen.json"))
+                            except Exception as e: print("essen export:", e, flush=True)
+                        txt = "Nächste Woche: " + " · ".join(f"{t['wt']} {t['gericht']}" for t in p["tage"] if t["gericht"]) + (f" – {len(zut)} Zutaten, 🛒 auf die Liste?" if zut else "")
+                        if neu: push_sofort(None, "Essensplan steht ✨", txt[:400], url="essen/")
+                        gesendet.add(key); json.dump(sorted(gesendet), open(GESENDET_FILE, "w"))
+        except Exception as e:
+            print("essen autoplan:", e, flush=True)
+        time.sleep(300)
+threading.Thread(target=essen_autoplan, daemon=True).start()
+
 def push_sofort(wer, titel, text, url=None):
     """Sofort (ohne Bündelung) an alle anderen Geräte – z. B. wenn jemand den Einkauf übernimmt."""
     def run():
@@ -442,6 +468,8 @@ li .n{font-weight:600}li .n small{display:block;font-weight:500;color:var(--mute
 <div class="st" id="st"></div>
 <div class="btns"><button class="p" id="alle">🛒 Zutaten der Woche auf die Liste</button><button id="vorschlag">✨ Vorschlag für freie Tage</button></div>
 <p class="hint">Gericht eintippen – passt der Name zu einem Rezept, hängt die Zutatenliste dran. 🛒 beim Tag legt die Zutaten dieses Gerichts auf die Einkaufsliste (nur was noch fehlt).</p>
+<h2>Rückblick</h2>
+<div id="rb" class="hint">–</div>
 <h2>Rezepte</h2>
 <div class="btns"><button id="neu">＋ Rezept anlegen</button></div>
 <form id="rf" hidden><input id="rn" placeholder="Name, z. B. Omas Eintopf"><textarea id="rz" rows="3" placeholder="Zutaten, mit Komma getrennt"></textarea><button class="ok" type="submit">Speichern</button></form>
@@ -467,6 +495,7 @@ function render() {
     <button title="Zutaten auf die Liste" data-l="${t.datum}" ${t.zutaten.length ? "" : "disabled"}>🛒</button>
     ${t.zutaten.length ? `<div class="z">${t.zutaten.join(" · ")}</div>` : ""}</div>`).join("");
   document.getElementById("dl").innerHTML = D.rezepte.map(r => `<option value="${r.name.replace(/"/g, "&quot;")}">`).join("");
+  const RB = D.rueckblick; document.getElementById("rb").innerHTML = RB && RB.tage >= 5 ? `${RB.tage} Abendessen in ${RB.wochen} Wochen – Fleisch ${RB.kategorien.fleisch || 0}, Fisch ${RB.kategorien.fisch || 0}, vegetarisch ${RB.kategorien.vegetarisch || 0}, Hülsenfrüchte ${RB.kategorien.huelsenfruechte || 0}.<br>${RB.einschaetzung ? RB.einschaetzung.text : ""}${RB.luecken.length ? "<br><b>Fehlt:</b> " + RB.luecken.join("; ") : ""}${RB.einschaetzung && RB.einschaetzung.vorschlaege && RB.einschaetzung.vorschlaege.length ? "<br><b>Ideen:</b> " + RB.einschaetzung.vorschlaege.join(" · ") : ""}` : "Nach etwa einer Woche Eintragen erscheint hier die Auswertung (Fleisch/Fisch/vegetarisch, Gemüse, Hülsenfrüchte, was fehlt).";
   document.getElementById("rezepte").innerHTML = D.rezepte.map(r => `<li><div class="n">${r.name}<small>${r.zutaten.join(", ") || "ohne Zutaten"}${r.zuletzt ? " · zuletzt " + fmt(r.zuletzt) : ""}</small></div><button data-del="${r.id}" title="Entfernen">✕</button></li>`).join("");
   document.querySelectorAll("#tage input").forEach(i => { i.onchange = async () => { const j = await post("set", {datum: i.dataset.d, gericht: i.value, wer: wer()}); D = j; render(); }; i.onkeydown = (e) => { if (e.key === "Enter") i.blur(); }; });
   document.querySelectorAll("#tage button[data-l]").forEach(b => b.onclick = async () => { b.disabled = true; const j = await post("liste", {datum: b.dataset.l, wer: wer()}); st(j.reply); b.disabled = false; });
@@ -706,6 +735,9 @@ class H(http.server.SimpleHTTPRequestHandler):
         import datetime as _dt
         d = _dt.date.today() + _dt.timedelta(days=7 * off)
         out = {"plan": ESSEN.plan(d), "rezepte": [{"id": r["id"], "name": r["name"], "zutaten": r["zutaten"], "zuletzt": r.get("zuletzt")} for r in ESSEN.rezepte()], "ki": bool(LLM.anbieter()), "off": off}
+        try:
+            E = json.load(open(os.path.join(ROOT, "essen.json"), encoding="utf-8")); out["rueckblick"] = E.get("rueckblick")
+        except Exception: pass
         if reply is not None: out["reply"] = reply
         return out
     def _essen(self, rel):

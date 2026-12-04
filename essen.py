@@ -139,7 +139,7 @@ def _gekocht(rid, datum):
     d = _file(); d.setdefault("rezepte", {})[rid] = r; _file_save(d)
 
 # ---------------- Plan ----------------
-def setze(datum, gericht, wer=None):
+def setze(datum, gericht, wer=None, ki_rezepte=True):
     """Gericht für einen Tag setzen (leer = löschen). Passt der Name zu einem Rezept, wird es verknüpft."""
     d = dt.date.fromisoformat(datum); wk = woche_key(d); t = plan_laden(wk)
     gericht = (gericht or "").strip()[:80]
@@ -147,6 +147,9 @@ def setze(datum, gericht, wer=None):
         t.pop(datum, None); plan_speichern(wk, t); return None
     rez = {r["name"].lower(): r for r in rezepte()}
     r = rez.get(gericht.lower())
+    if not r and ki_rezepte and "reste" not in gericht.lower():
+        rid = rezept_aus_ki(gericht)
+        if rid: r = next((x for x in rezepte() if x["id"] == rid), None)
     eintrag = {"gericht": r["name"] if r else gericht, "rezept": r["id"] if r else None, "wer": wer, "at": dt.datetime.now().isoformat(timespec="minutes")}
     if t.get(datum, {}).get("rezept") != eintrag["rezept"] and r:
         _gekocht(r["id"], datum)
@@ -176,9 +179,12 @@ def zutaten(datum=None, woche=None, ab_heute=True):
                 seen.add(z.lower()); out.append(z)
     return out
 
-def vorschlag(d=None):
-    """Leere Tage der Woche füllen: KI mit eigener Rezeptliste, sonst Rotation (am längsten nicht geplant zuerst)."""
+def vorschlag(d=None, luecken=None):
+    """Leere Tage der Woche füllen: KI mit eigener Rezeptliste (berücksichtigt Lücken aus dem Rückblick), sonst Rotation (am längsten nicht geplant zuerst)."""
     d = d or dt.date.today(); p = plan(d); rz = rezepte()
+    if luecken is None:
+        try: luecken = rueckblick(4).get("luecken") or []
+        except Exception: luecken = []
     leer = [t for t in p["tage"] if not t["gericht"] and not t["vorbei"]]
     if not leer: return []
     belegt = {t["rezept"] for t in p["tage"] if t.get("rezept")}
@@ -192,7 +198,8 @@ def vorschlag(d=None):
                       "unter der Woche schnelle Gerichte). Antworte nur als JSON {\"<datum>\": \"<Gerichtname exakt aus der Liste>\"}.\n"
                       f"Freie Tage: {', '.join(t['datum'] + ' (' + t['wt'] + ')' for t in leer)}\n"
                       f"Schon geplant: {', '.join(t['gericht'] for t in p['tage'] if t['gericht']) or '–'}\n"
-                      "Liste (zuletzt gekocht): " + "; ".join(f"{r['name']} ({r.get('zuletzt') or 'nie'})" for r in kandidaten[:40]))
+                      + (f"Ernährungs-Lücken der letzten Wochen, bitte gezielt ausgleichen: {'; '.join(luecken)}\n" if luecken else "")
+                      + "Liste (zuletzt gekocht): " + "; ".join(f"{r['name']} ({r.get('zuletzt') or 'nie'})" for r in kandidaten[:40]))
             j = LLM.json_aus(LLM.frage(prompt, max_tokens=400))
             if isinstance(j, dict):
                 namen = {r["name"].lower(): r["name"] for r in kandidaten}
@@ -217,11 +224,126 @@ def vorschlag(d=None):
             setze(t["datum"], gewaehlt[t["datum"]], wer="Vorschlag"); out.append({"datum": t["datum"], "gericht": gewaehlt[t["datum"]]})
     return out
 
+# ---------------- Ernährungs-Rückblick ----------------
+KAT = {
+    "fleisch": ["hack", "hähnchen", "haehnchen", "huhn", "schnitzel", "wurst", "würst", "speck", "salami", "schinken", "rind", "schwein", "pute", "lamm", "bolognese", "gulasch", "frikadell", "bällchen", "baellchen", "döner", "doener", "steak", "bratwurst", "leberkäse", "fleisch"],
+    "fisch": ["lachs", "fisch", "thunfisch", "forelle", "garnele", "seelachs", "kabeljau", "sushi"],
+    "huelsenfruechte": ["linsen", "bohnen", "kichererbsen", "tofu", "hummus", "chili sin", "falafel", "dal "],
+    "gemuese": ["gemüse", "gemuese", "brokkoli", "paprika", "zucchini", "karotte", "möhre", "moehre", "spinat", "salat", "tomate", "lauch", "kürbis", "kuerbis", "blumenkohl", "aubergine", "gurke", "mais", "pilz", "champignon", "kohl", "fenchel", "ofengemüse", "ratatouille", "bowl", "suppe", "eintopf", "curry"],
+    "kohlenhydrate": ["nudel", "spaghetti", "pasta", "gnocchi", "spätzle", "spaetzle", "reis", "kartoffel", "pommes", "pizza", "flammkuchen", "brot", "couscous", "wrap", "pfannkuchen", "quiche", "lasagne", "mie-nudeln", "knödel", "knoedel"],
+    "milch_eier": ["käse", "kaese", "feta", "mozzarella", "parmesan", "sahne", "schmand", "eier", "ei ", "quark", "milchreis", "gratin"],
+    "suess": ["pfannkuchen", "milchreis", "grießbrei", "griessbrei", "waffel", "kaiserschmarrn", "apfelmus", "süß", "suess"],
+    "reste": ["reste", "brotzeit", "auswärts", "auswaerts", "bestellt", "lieferdienst", "restaurant", "essen gehen"],
+}
+
+def klassifiziere(name, zutaten=(), tags=()):
+    """Grobe Ernährungs-Kategorien eines Gerichts aus Name, Zutaten und Tags."""
+    txt = " ".join([name or ""] + list(zutaten or [])).lower(); tg = set(tags or []); out = set()
+    for k, woerter in KAT.items():
+        if any(w in txt for w in woerter): out.add(k)
+    if "vegetarisch" in tg and "fleisch" in out and not any(w in (name or "").lower() for w in KAT["fleisch"]): out.discard("fleisch")
+    if "fisch" in tg: out.add("fisch")
+    if "reste" in tg or "kalt" in tg: out.add("reste")
+    if "suess" in out and "suess" in str(tg): out.add("suess")
+    if not out & {"fleisch", "fisch"}: out.add("vegetarisch")
+    gemuese_n = sum(1 for z in (zutaten or []) if any(w in z.lower() for w in KAT["gemuese"]))
+    if gemuese_n >= 2: out.add("gemuese_reich")
+    return sorted(out)
+
+def rueckblick(wochen=4, d=None):
+    """Was wurde in den letzten Wochen gegessen: Verteilung nach Kategorien, Wiederholungen, Lücken + (optional) KI-Einschätzung."""
+    heute = d or dt.date.today(); rz = {r["id"]: r for r in rezepte()}; rzn = {r["name"].lower(): r for r in rz.values()}
+    tage_ = []
+    for w in range(wochen):
+        ref = heute - dt.timedelta(days=7 * w)
+        for x in tage(ref):
+            if x > heute: continue
+            e = plan_laden(woche_key(ref)).get(x.isoformat())
+            if not e or not e.get("gericht"): continue
+            r = rz.get(e.get("rezept")) or rzn.get(e["gericht"].lower())
+            tage_.append({"datum": x.isoformat(), "gericht": e["gericht"], "kat": klassifiziere(e["gericht"], (r or {}).get("zutaten", []), (r or {}).get("tags", []))})
+    tage_.sort(key=lambda t: t["datum"]); n = len(tage_); z = {}
+    for t in tage_:
+        for k in t["kat"]: z[k] = z.get(k, 0) + 1
+    gerichte = {}
+    for t in tage_: gerichte[t["gericht"]] = gerichte.get(t["gericht"], 0) + 1
+    wiederholt = sorted(((g, c) for g, c in gerichte.items() if c > 1), key=lambda x: -x[1])[:5]
+    wk = max(1, (heute - dt.date.fromisoformat(tage_[0]["datum"])).days / 7) if tage_ else wochen
+    luecken, gut = [], []
+    if n >= 5:
+        if z.get("fisch", 0) / wk < 0.8: luecken.append("Fisch (Ziel: 1× pro Woche)")
+        else: gut.append("Fisch regelmäßig")
+        if z.get("huelsenfruechte", 0) / wk < 1: luecken.append("Hülsenfrüchte – Linsen, Bohnen, Kichererbsen (Ziel: 1–2× pro Woche)")
+        else: gut.append("Hülsenfrüchte dabei")
+        if (z.get("gemuese", 0) + z.get("gemuese_reich", 0)) / max(1, n) < 0.6: luecken.append("Gemüse – weniger als bei 60 % der Abendessen eine echte Gemüseportion")
+        else: gut.append("Gemüse bei den meisten Mahlzeiten")
+        if z.get("fleisch", 0) / wk > 3.5: luecken.append(f"Viel Fleisch ({z.get('fleisch', 0)} von {n} Abendessen – DGE empfiehlt max. 2–3× pro Woche)")
+        elif z.get("fleisch", 0) / wk <= 3: gut.append("Fleisch im Rahmen")
+        if z.get("suess", 0) / wk > 1.2: luecken.append("Oft süße Hauptgerichte")
+        if len(gerichte) / n < 0.6: luecken.append(f"Wenig Abwechslung – nur {len(gerichte)} verschiedene Gerichte an {n} Tagen")
+        else: gut.append(f"{len(gerichte)} verschiedene Gerichte an {n} Tagen")
+    out = {"tage": n, "wochen": round(wk, 1), "kategorien": z, "wiederholt": wiederholt, "luecken": luecken, "gut": gut, "verlauf": tage_[-28:]}
+    return out
+
+def rueckblick_text(rb):
+    """Kurze KI-Einschätzung (Cache je Woche in der Datei/Config), sonst Heuristik-Text."""
+    if rb["tage"] < 5: return None
+    key = f"{woche_key(dt.date.today())}|{rb['tage']}"
+    cache = _file().get("rueckblick_cache") if not MONGO else None
+    try:
+        if MONGO:
+            doc = _db()["config"].find_one({"_id": "essen_rueckblick"}) or {}
+            cache = doc.get("wert")
+    except Exception: cache = None
+    if cache and cache.get("key") == key: return cache.get("text")
+    text = None
+    if LLM.anbieter():
+        try:
+            prompt = ("Du bist Ernährungsberater für eine Familie mit zwei Erwachsenen, Kindern (7 und 5) und einem Baby. Hier die Abendessen der letzten Wochen als Liste. "
+                      "Bewerte in höchstens 4 kurzen Sätzen auf Deutsch, ohne Floskeln: Was ist gut, was fehlt (Gemüse, Fisch, Hülsenfrüchte, Vollkorn, Abwechslung), "
+                      "und nenne 3 konkrete Gerichte, die die Lücken schließen und Kindern schmecken. Antworte als JSON {\"text\": \"...\", \"vorschlaege\": [\"...\", \"...\", \"...\"]}.\n"
+                      "Abendessen: " + "; ".join(f"{t['datum'][5:]} {t['gericht']}" for t in rb["verlauf"]) + "\nHeuristische Lücken: " + ("; ".join(rb["luecken"]) or "keine"))
+            j = LLM.json_aus(LLM.frage(prompt, max_tokens=500))
+            if isinstance(j, dict) and j.get("text"):
+                text = {"text": j["text"], "vorschlaege": [v for v in (j.get("vorschlaege") or []) if isinstance(v, str)][:3]}
+        except Exception as e:
+            print("rueckblick KI:", e, file=sys.stderr)
+    if not text:
+        text = {"text": ("Gut: " + ", ".join(rb["gut"]) + ". " if rb["gut"] else "") + ("Es fehlt: " + "; ".join(rb["luecken"]) + "." if rb["luecken"] else "Ausgewogen – weiter so."), "vorschlaege": []}
+    try:
+        if MONGO: _db()["config"].replace_one({"_id": "essen_rueckblick"}, {"_id": "essen_rueckblick", "wert": {"key": key, "text": text}}, upsert=True)
+        else: d = _file(); d["rueckblick_cache"] = {"key": key, "text": text}; _file_save(d)
+    except Exception: pass
+    return text
+
+def rezept_aus_ki(name):
+    """Unbekanntes Gericht: Zutatenliste und Tags per KI ermitteln und als eigenes Rezept speichern. Gibt die Rezept-ID zurück (oder None)."""
+    if not LLM.anbieter() or not name: return None
+    try:
+        prompt = ("Gib für das Familiengericht \"" + name.replace('"', "") + "\" die typische Einkaufsliste (6–12 Zutaten, deutsche Produktnamen wie im Supermarkt, ohne Mengen, Grundzutaten wie Salz/Öl weglassen) "
+                  "und passende Tags aus dieser Liste: schnell, vegetarisch, fisch, suppe, süß, kinder, reste, kalt. Antworte nur als JSON {\"zutaten\": [...], \"tags\": [...]}.")
+        j = LLM.json_aus(LLM.frage(prompt, max_tokens=300))
+        if isinstance(j, dict) and j.get("zutaten"):
+            return rezept_speichern(name, [str(z) for z in j["zutaten"]][:14], [str(t) for t in (j.get("tags") or []) if str(t) in ("schnell", "vegetarisch", "fisch", "suppe", "süß", "kinder", "reste", "kalt")])
+    except Exception as e:
+        print("rezept KI:", e, file=sys.stderr)
+    return None
+
+def autoplan(d=None):
+    """Nächste Woche automatisch planen (sonntags): freie Tage mit Vorschlägen füllen, Lücken aus dem Rückblick berücksichtigen."""
+    d = d or (dt.date.today() + dt.timedelta(days=7))
+    rb = rueckblick(4)
+    return vorschlag(d, luecken=rb.get("luecken") or [])
+
 def export(outp):
     heute = dt.date.today()
     out = {"heute": heute.isoformat(), "diese": plan(heute), "naechste": plan(heute + dt.timedelta(days=7)),
            "rezepte": [{"id": r["id"], "name": r["name"], "zutaten": r["zutaten"], "tags": r["tags"], "eigen": r["eigen"], "zuletzt": r.get("zuletzt")} for r in rezepte()],
            "ki": bool(LLM.anbieter()), "updated": dt.datetime.now().isoformat(timespec="minutes")}
+    try:
+        rb = rueckblick(4); rb["einschaetzung"] = rueckblick_text(rb); out["rueckblick"] = rb
+    except Exception as e:
+        print("rueckblick:", e, file=sys.stderr)
     tmp = outp + ".tmp"; json.dump(out, open(tmp, "w", encoding="utf-8"), ensure_ascii=False, indent=1); os.replace(tmp, outp)
     return out
 

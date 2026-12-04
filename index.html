@@ -246,6 +246,8 @@ body[data-tab="essen"] .seite-energie, body[data-tab="essen"] .seite-einkauf, bo
 .es-btns button:first-child { background: var(--fg); color: #fff; border-color: var(--fg); } .es-btns button:disabled { opacity: .5; }
 .es-btns a { font-size: .85em; color: var(--muted); margin-left: auto; }
 .es-st { color: var(--muted); font-size: .85em; min-height: 1.2em; margin-top: .5em; }
+.es .rb .bars { display: grid; grid-template-columns: 7.5em 1fr 2.2em; gap: .3em .6em; align-items: center; font-size: .85em; } .es .rb .bars i { display: block; height: .6em; border-radius: 4px; background: var(--good); opacity: .75; } .es .rb .bars i.warn { background: var(--warn); } .es .rb .bars i.bad { background: var(--bad); } .es .rb .bars span { color: var(--muted); } .es .rb .bars b { font-family: var(--mono); font-weight: 600; text-align: right; }
+.es .rb .txt { margin-top: .7em; font-size: .88em; line-height: 1.5; } .es .rb .txt b { font-weight: 700; } .es .rb .txt .l { color: var(--bad); } .es .rb .txt .v { color: var(--muted); }
 .es .zut { margin-top: 1.2em; font-size: .9em; color: var(--muted); line-height: 1.6; } .es .zut b { color: var(--fg); font-weight: 600; }
 /* Haushalt */
 .hh { display: grid; grid-template-columns: 1.1fr 1fr; gap: 2.4em; min-height: calc(100vh - 8em); }
@@ -401,6 +403,7 @@ body[data-tab="essen"] .seite-energie, body[data-tab="essen"] .seite-einkauf, bo
   .pendel a { padding: .25em 0; } .pendel .pz { font-size: 1.25em; }
   .hu { gap: .7em; min-height: 0; } .hu .card { padding: .6em .8em; min-height: 6.5em; gap: .2em; font-size: .9em; } .hu .dinner .g { font-size: 1.7em; } .hu .big { font-size: 1.5em; } .hu .offen { padding: .45em .8em; font-size: .82em; }
   .fa { gap: 1.4em; } .fa .tag { padding: .3em 0; } .fa .schule { font-size: .72em; } .fa .spar { padding: .25em 0; gap: .6em; } .fa .spar .s { font-size: .72em; } .fa .sparchart { width: 170px; height: 62px; } .fa .spar .p b { font-size: 1em; } .fa .kind { padding: .15em 0; font-size: .95em; } .fa .termin { padding: .25em 0; } .fa .hint { display: none; } .fa .offen { padding: .5em .8em; margin-bottom: .7em; font-size: .82em; }
+  .es .rb .bars { font-size: .72em; } .es .rb .txt { font-size: .74em; margin-top: .4em; }
   .es { gap: 1.6em; } .es .tag { padding: .3em 0; gap: .7em; } .es .tag .g { font-size: 1.05em; } .es .tag .wt { font-size: 1em; } .es .zut { margin-top: .6em; font-size: .8em; } .es .hint { display: none; } .es .naechste .tag { padding: .22em 0; } .es-btns { margin-top: .5em; } .es-btns button { font-size: .75em; padding: .4em .7em; } .es .zut { display: none; }
   .weg { margin-top: .4em; padding-top: .35em; gap: .1em .6em; } .weg span.full:last-child { display: none; }
   .pendel .warn { font-size: .85em; padding: .2em 0; }
@@ -618,7 +621,9 @@ body[data-tab="essen"] .seite-energie, body[data-tab="essen"] .seite-einkauf, bo
     <div>
       <h2>Nächste Woche <span id="es-woche2"></span></h2>
       <div class="naechste" id="es-tage2"></div>
-      <div class="hint">Tag antippen und Gericht eintippen · 🛒 legt die fehlenden Zutaten auf die Einkaufsliste · ✨ füllt freie Tage mit Vorschlägen · Rezepte pflegen unter …/essen/</div>
+      <h2 style="margin-top:1.4em">Rückblick <span id="es-rb-info"></span></h2>
+      <div class="rb" id="es-rb"></div>
+      <div class="hint">Tag antippen und Gericht eintippen · 🛒 legt die fehlenden Zutaten auf die Einkaufsliste · ✨ füllt freie Tage mit Vorschlägen (berücksichtigt die Lücken) · sonntags 17 Uhr wird die nächste Woche automatisch geplant</div>
     </div>
   </section>
 </div>
@@ -1230,6 +1235,14 @@ function renderEssen(E) {
   z.innerHTML = heute && heute.gericht ? `<b>Heute:</b> ${esc(heute.gericht)}${heute.zutaten.length ? " – " + esc(heute.zutaten.join(", ")) : ""}` + (morgen && morgen.gericht ? `<br><b>Morgen:</b> ${esc(morgen.gericht)}` : "") : "Heute ist noch nichts geplant – Tag antippen und Gericht eintippen.";
   const offen = E.diese.tage.filter(t => !t.vorbei && !t.gericht).length;
   stand.textContent = offen ? `${offen} Tag${offen > 1 ? "e" : ""} noch offen` : "Woche komplett geplant";
+  const RB = E.rueckblick, rb = document.getElementById("es-rb");
+  if (RB && RB.tage >= 5) { const n = RB.tage, k = RB.kategorien || {}, pw = (v) => (v / Math.max(1, RB.wochen)).toFixed(1).replace(".", ",");
+    const zeilen = [["Fleisch", k.fleisch || 0, (k.fleisch || 0) / RB.wochen > 3.5 ? "bad" : ""], ["Fisch", k.fisch || 0, (k.fisch || 0) / RB.wochen < 0.8 ? "warn" : ""], ["Vegetarisch", k.vegetarisch || 0, ""], ["Hülsenfrüchte", k.huelsenfruechte || 0, (k.huelsenfruechte || 0) / RB.wochen < 1 ? "warn" : ""], ["Gemüse-reich", k.gemuese_reich || 0, (k.gemuese_reich || 0) / n < 0.5 ? "warn" : ""], ["Süß", k.suess || 0, (k.suess || 0) / RB.wochen > 1.2 ? "warn" : ""]];
+    document.getElementById("es-rb-info").textContent = `${n} Abendessen · ${RB.wochen} Wochen`;
+    const ein = RB.einschaetzung;
+    rb.innerHTML = `<div class="bars">${zeilen.map(([l, v, c]) => `<span>${l}</span><i class="${c}" style="width:${Math.round(v / n * 100)}%"></i><b>${v}</b>`).join("")}</div>
+      <div class="txt">${ein && ein.text ? esc(ein.text) : ""}${RB.luecken.length ? `<div class="l">Fehlt: ${esc(RB.luecken.map(x => x.split(" (")[0].split(" –")[0]).join(" · "))}</div>` : ""}${ein && ein.vorschlaege && ein.vorschlaege.length ? `<div class="v">Vorschläge: ${esc(ein.vorschlaege.join(" · "))}</div>` : ""}${RB.wiederholt.length ? `<div class="v">Oft: ${esc(RB.wiederholt.map(([g, c]) => g + " ×" + c).join(", "))}</div>` : ""}</div>`; }
+  else { document.getElementById("es-rb-info").textContent = ""; rb.innerHTML = `<div class="hint" style="margin-top:0">Nach etwa einer Woche Eintragen gibt es hier die Auswertung: Fleisch/Fisch/vegetarisch, Gemüse, Hülsenfrüchte, Abwechslung und was fehlt.</div>`; }
 }
 async function ladenEssen() { if (document.activeElement && document.activeElement.closest && document.activeElement.closest(".es .tag")) return; try { const r = await fetch("essen.json", { cache: "no-store" }); if (r.ok) ES = await r.json(); } catch (e) {} renderEssen(ES); }
 ladenEssen(); setInterval(ladenEssen, 60e3);
