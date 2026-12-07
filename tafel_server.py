@@ -17,6 +17,7 @@ _ll = importlib.util.spec_from_file_location("llm", os.path.join(HERE, "llm.py")
 _hh = importlib.util.spec_from_file_location("haushalt", os.path.join(HERE, "haushalt.py")); HAUSHALT = importlib.util.module_from_spec(_hh); _hh.loader.exec_module(HAUSHALT)
 _es = importlib.util.spec_from_file_location("essen", os.path.join(HERE, "essen.py")); ESSEN = importlib.util.module_from_spec(_es); _es.loader.exec_module(ESSEN)
 _fa = importlib.util.spec_from_file_location("familie", os.path.join(HERE, "familie.py")); FAMILIE = importlib.util.module_from_spec(_fa); _fa.loader.exec_module(FAMILIE)
+_dk = importlib.util.spec_from_file_location("dokumente", os.path.join(HERE, "dokumente.py")); DOK = importlib.util.module_from_spec(_dk); _dk.loader.exec_module(DOK)
 _wp = importlib.util.spec_from_file_location("webpush", os.path.join(HERE, "webpush.py")); WEBPUSH = importlib.util.module_from_spec(_wp); _wp.loader.exec_module(WEBPUSH)
 LOCK = threading.Lock()
 
@@ -239,15 +240,19 @@ def familie_erinnerungen():
         try:
             try: gesendet = set(json.load(open(GESENDET_FILE)))
             except Exception: gesendet = set()
-            try: E = json.load(open(os.path.join(ROOT, "familie.json"), encoding="utf-8"))
-            except Exception: E = None
-            if E:
+            erinn = []
+            for fn, url in (("familie.json", "familie/"), ("dokumente.json", "dokumente/")):
+                try: erinn += [{**e, "url": url} for e in json.load(open(os.path.join(ROOT, fn), encoding="utf-8")).get("erinnerungen", [])]
+                except Exception: pass
+            if erinn:
                 now = _dt.datetime.now(); heute = now.date().isoformat(); neu = False
-                for er in E.get("erinnerungen", []):
+                for er in erinn:
                     at = _dt.datetime.fromisoformat(er["at"])
                     if er["key"] in gesendet or at > now or (now - at).total_seconds() > 3600:
                         continue
-                    push_an([er["an"]], er["titel"], er["text"]); gesendet.add(er["key"]); neu = True
+                    if er.get("an"): push_an([er["an"]], er["titel"], er["text"], url=er["url"])
+                    else: push_sofort(None, er["titel"], er["text"], url=er["url"])
+                    gesendet.add(er["key"]); neu = True
                 if neu or len(gesendet) > 400:
                     gesendet = {k for k in gesendet if k.split("|")[1] >= heute}
                     json.dump(sorted(gesendet), open(GESENDET_FILE, "w"))
@@ -642,6 +647,102 @@ document.getElementById("save").onclick = async () => {
 };
 load();
 </script></body></html>"""
+DOKUMENTE_PAGE = r"""<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="default"><meta name="apple-mobile-web-app-title" content="Dokumente"><title>homeOS · Dokumente</title>
+<link rel="icon" type="image/svg+xml" href="../icon.svg"><link rel="apple-touch-icon" href="../icon-180.png"><link rel="manifest" href="../manifest.webmanifest">
+<style>
+:root{--fg:#0f2a4a;--muted:#5f7691;--line:#d9e3ee;--soft:#edf3f9;--good:#16a35a;--warn:#e3b000;--bad:#2a6fdb;--rot:#d64545;--mono:ui-monospace,Menlo,monospace}
+body{margin:0;font-family:-apple-system,"Manrope",system-ui,sans-serif;color:var(--fg);background:#fff;padding:env(safe-area-inset-top) 16px 40px}
+h1{font-size:1.1rem;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin:1.2rem 0 .4rem;display:flex;justify-content:space-between;align-items:center}h1 span{font-family:var(--mono);font-size:.8rem;letter-spacing:0;text-transform:none}
+h2{font-size:.72rem;letter-spacing:.14em;text-transform:uppercase;color:var(--bad);margin:1.4rem 0 .5rem}
+.up{display:grid;grid-template-columns:1fr 1fr;gap:.5rem;margin:.6rem 0}.up label{display:flex;flex-direction:column;align-items:center;gap:.2rem;padding:.9rem .5rem;border:1.5px dashed var(--line);border-radius:16px;font-weight:700;font-size:.9rem;background:var(--soft);cursor:pointer}.up label small{font-weight:500;color:var(--muted)}.up input{display:none}
+.st{color:var(--muted);font-size:.9rem;min-height:1.2rem;margin:.3rem 0}.st.err{color:var(--rot)}
+.such{display:flex;gap:.4rem;margin:.6rem 0}.such input{flex:1;font:inherit;font-size:1rem;padding:.65rem .8rem;border:1.5px solid var(--line);border-radius:12px}
+.kats{display:flex;gap:.3rem;flex-wrap:wrap;margin:.4rem 0 .8rem}.kats button{font:inherit;font-size:.78rem;font-weight:700;padding:.35rem .6rem;border:1.5px solid var(--line);border-radius:999px;background:#fff;color:var(--muted)}.kats button.on{background:var(--fg);color:#fff;border-color:var(--fg)}
+.frist{padding:.5rem .8rem;border-radius:12px;background:#fff5f5;border:1.5px solid #f3c9c9;font-size:.9rem;margin:.3rem 0}.frist b{color:var(--rot)}
+ul{list-style:none;margin:0;padding:0}.dok{display:grid;grid-template-columns:2.6rem 1fr auto;gap:.6rem;align-items:center;padding:.6rem 0;border-bottom:1px solid var(--line);cursor:pointer}
+.dok .ic{width:2.6rem;height:2.6rem;border-radius:10px;background:var(--soft);display:grid;place-items:center;font-size:1.2rem}.dok .t{font-weight:700}.dok .t small{display:block;font-weight:500;color:var(--muted);font-size:.8rem;line-height:1.4}.dok .r{font-family:var(--mono);font-size:.78rem;color:var(--muted);text-align:right;white-space:nowrap}.dok .r b{color:var(--rot)}
+.detail{position:fixed;inset:0;background:#fff;overflow:auto;padding:env(safe-area-inset-top) 16px 40px;z-index:5}.detail[hidden]{display:none}
+.detail .top{display:flex;justify-content:space-between;align-items:center;margin:1rem 0}.detail .top button{font:inherit;font-weight:700;padding:.5rem .9rem;border:1.5px solid var(--line);border-radius:999px;background:#fff}
+.detail h3{margin:.4rem 0;font-size:1.3rem}.meta{display:grid;grid-template-columns:7rem 1fr;gap:.35rem .6rem;font-size:.95rem;margin:.8rem 0}.meta span{color:var(--muted)}
+.meta input,.meta select,.meta textarea{font:inherit;font-size:.95rem;padding:.45rem .6rem;border:1.5px solid var(--line);border-radius:10px;width:100%;box-sizing:border-box;background:#fff}
+.zus{padding:.8rem 1rem;border-radius:14px;background:var(--soft);line-height:1.5;font-size:.95rem}.aufg li{padding:.3rem 0;border-bottom:1px solid var(--line)}
+.btns{display:flex;gap:.5rem;margin:1rem 0;flex-wrap:wrap}.btns button,.btns a{flex:1;text-align:center;font:inherit;font-weight:700;font-size:.9rem;padding:.75rem .5rem;border:1.5px solid var(--line);border-radius:14px;background:#fff;color:var(--fg);text-decoration:none}.btns .p{background:var(--fg);color:#fff;border-color:var(--fg)}.btns .del{color:var(--rot)}
+details{margin:1rem 0}details pre{white-space:pre-wrap;font-size:.8rem;color:var(--muted);line-height:1.45;max-height:60vh;overflow:auto}
+.hint{color:var(--muted);font-size:.85rem;line-height:1.5}
+</style></head><body>
+<h1>Dokumente <span id="ich"></span></h1>
+<div class="up">
+  <label>📷 Fotografieren<small>Brief, Zettel, Bescheid</small><input type="file" accept="image/*" capture="environment" id="f-cam" multiple></label>
+  <label>📎 Datei wählen<small>PDF oder Foto</small><input type="file" accept="application/pdf,image/*" id="f-file" multiple></label>
+</div>
+<div class="st" id="st"></div>
+<div id="fristen"></div>
+<div class="such"><input id="q" placeholder="Suchen … (Titel, Absender, Inhalt)" enterkeyhint="search"></div>
+<div class="kats" id="kats"></div>
+<ul id="liste"></ul>
+<p class="hint">Jedes Dokument wird gelesen (PDF-Text oder OCR), per KI zusammengefasst, einer Kategorie zugeordnet und auf Fristen/Aufgaben geprüft. Fristen erinnern beide Handys 3 Tage vorher, am Vortag und am Tag selbst. Originaldateien bleiben gespeichert.</p>
+<div class="detail" id="detail" hidden></div>
+<script>
+const base = location.pathname.replace(/\/dokumente\/?$/, "");
+let D = null, KAT = "", Q = "";
+const wer = () => { try { return localStorage.getItem("ek-wer") || "Handy"; } catch(e) { return "Handy"; } };
+document.getElementById("ich").textContent = wer();
+const st = (t, err) => { const e = document.getElementById("st"); e.textContent = t || ""; e.className = "st" + (err ? " err" : ""); };
+const esc = (t) => String(t || "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const fmt = (iso) => iso ? iso.slice(8, 10) + "." + iso.slice(5, 7) + "." + iso.slice(0, 4) : "";
+const eur = (v) => v == null ? "" : Number(v).toLocaleString("de-DE", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " €";
+const ICON = { "Schule & Kita": "🏫", "Steuer": "🧾", "Versicherung": "🛡️", "Wohnung & WEG": "🏠", "Verträge & Abos": "📝", "Auto & Mobilität": "🚗", "Finanzen & Bank": "🏦", "Behörden": "🏛️", "Kinder": "🧒", "Sonstiges": "📄" };
+async function api(path, body, method) { const r = await fetch(base + "/dokumente/" + path, body ? { method: method || "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : { cache: "no-store" }); if (!r.ok) throw new Error("Server antwortet mit " + r.status); return r.json(); }
+async function load() { try { D = await api("liste?q=" + encodeURIComponent(Q) + "&kat=" + encodeURIComponent(KAT)); render(); } catch (e) { st("Nicht geladen – " + e.message, true); } }
+function render() {
+  const E = D.export || {};
+  document.getElementById("fristen").innerHTML = (E.fristen || []).slice(0, 4).map(f => `<div class="frist" data-id="${f.id}"><b>${f.ueberfaellig ? "überfällig" : fmt(f.frist)}</b> · ${esc(f.titel)}${f.betrag ? " · " + eur(f.betrag) : ""}</div>`).join("");
+  document.getElementById("kats").innerHTML = [`<button class="${KAT ? "" : "on"}" data-k="">Alle (${E.anzahl || 0})</button>`].concat((E.kategorien || []).map(k => `<button class="${KAT === k.name ? "on" : ""}" data-k="${esc(k.name)}">${ICON[k.name] || "📄"} ${esc(k.name)} ${k.anzahl}</button>`)).join("");
+  document.querySelectorAll("#kats button").forEach(b => b.onclick = () => { KAT = b.dataset.k; load(); });
+  document.getElementById("liste").innerHTML = (D.dokumente || []).map(d => `<li class="dok" data-id="${d.id}"><div class="ic">${ICON[d.kategorie] || "📄"}</div><div class="t">${esc(d.titel)}<small>${esc(d.absender || d.kategorie || "")}${d.kind ? " · " + esc(d.kind) : ""}${d.zusammenfassung ? "<br>" + esc(d.zusammenfassung).slice(0, 110) + (d.zusammenfassung.length > 110 ? "…" : "") : ""}</small></div><div class="r">${fmt(d.datum || d.at)}${d.frist && d.status === "offen" ? "<br><b>bis " + fmt(d.frist) + "</b>" : ""}${d.betrag ? "<br>" + eur(d.betrag) : ""}</div></li>`).join("") || `<li class="hint">Noch keine Dokumente${Q || KAT ? " für diese Suche" : " – oben fotografieren oder Datei wählen"}.</li>`;
+  document.querySelectorAll(".dok, .frist").forEach(el => el.onclick = () => oeffnen(el.dataset.id));
+}
+async function oeffnen(id) {
+  const d = await api("eins?id=" + id); const el = document.getElementById("detail"); el.hidden = false; window.scrollTo(0, 0);
+  const opt = (v) => ["Schule & Kita", "Steuer", "Versicherung", "Wohnung & WEG", "Verträge & Abos", "Auto & Mobilität", "Finanzen & Bank", "Behörden", "Kinder", "Sonstiges"].map(k => `<option ${k === v ? "selected" : ""}>${k}</option>`).join("");
+  el.innerHTML = `<div class="top"><button id="zurueck">‹ Zurück</button><span class="hint">${esc(d.von || "")} · ${fmt(d.at)}</span></div>
+    <h3>${esc(d.titel)}</h3>
+    <div class="zus">${esc(d.zusammenfassung || "Keine Zusammenfassung – KI nicht eingerichtet oder Text nicht lesbar.")}</div>
+    ${(d.aufgaben || []).length ? `<h2>Aufgaben</h2><ul class="aufg">${d.aufgaben.map(a => `<li>☐ ${esc(a)}</li>`).join("")}</ul>` : ""}
+    <h2>Angaben</h2>
+    <div class="meta"><span>Titel</span><input id="e-titel" value="${esc(d.titel)}"><span>Kategorie</span><select id="e-kat">${opt(d.kategorie)}</select><span>Absender</span><input id="e-abs" value="${esc(d.absender || "")}">
+      <span>Datum</span><input type="date" id="e-datum" value="${d.datum || ""}"><span>Frist</span><input type="date" id="e-frist" value="${d.frist || ""}"><span>Betrag €</span><input type="number" step="0.01" inputmode="decimal" id="e-betrag" value="${d.betrag ?? ""}">
+      <span>Kind</span><input id="e-kind" value="${esc(d.kind || "")}" list="kinder"><datalist id="kinder"><option>Noam</option><option>Ella</option></datalist><span>Status</span><select id="e-status"><option value="offen" ${d.status === "offen" ? "selected" : ""}>offen (Frist/Aufgabe)</option><option value="erledigt" ${d.status === "erledigt" ? "selected" : ""}>erledigt</option><option value="abgelegt" ${d.status === "abgelegt" ? "selected" : ""}>nur abgelegt</option></select>
+      <span>Notiz</span><textarea id="e-notiz" rows="2">${esc(d.notiz || "")}</textarea></div>
+    <div class="btns"><button class="p" id="speichern">Speichern</button>${d.status === "offen" ? `<button id="erledigt">✓ Erledigt</button>` : ""}</div>
+    <div class="btns">${(d.dateien || []).map(f => `<a href="${base}/dokumente/datei/${f.id}" target="_blank">📎 ${esc(f.name)} (${Math.round(f.groesse / 1024)} KB)</a>`).join("")}</div>
+    <details><summary class="hint">Gelesener Text (${d.seiten || 1} Seite${d.seiten > 1 ? "n" : ""})</summary><pre>${esc(d.text || "–")}</pre></details>
+    <div class="btns"><button class="del" id="loeschen">Dokument löschen</button></div>`;
+  document.getElementById("zurueck").onclick = () => { el.hidden = true; load(); };
+  document.getElementById("speichern").onclick = async () => { await api("edit", { id, titel: v("e-titel"), kategorie: v("e-kat"), absender: v("e-abs"), datum: v("e-datum") || null, frist: v("e-frist") || null, betrag: v("e-betrag") ? parseFloat(v("e-betrag")) : null, kind: v("e-kind") || null, status: v("e-status"), notiz: v("e-notiz"), von: wer() }); el.hidden = true; st("Gespeichert."); load(); };
+  const er = document.getElementById("erledigt"); if (er) er.onclick = async () => { await api("edit", { id, status: "erledigt", von: wer() }); el.hidden = true; st("Als erledigt markiert."); load(); };
+  document.getElementById("loeschen").onclick = async () => { if (!confirm("Dokument und Datei endgültig löschen?")) return; await api("del", { id, von: wer() }); el.hidden = true; st("Gelöscht."); load(); };
+}
+const v = (id) => document.getElementById(id).value.trim();
+async function hochladen(files) {
+  for (const f of files) {
+    st(`Lese „${f.name}" …`);
+    try {
+      let b64, typ = f.type || "application/octet-stream", name = f.name;
+      if (typ.startsWith("image/")) { b64 = await new Promise((res) => { const img = new Image(); img.onload = () => { const c = document.createElement("canvas"); const s = Math.min(1, 2000 / Math.max(img.width, img.height)); c.width = img.width * s; c.height = img.height * s; c.getContext("2d").drawImage(img, 0, 0, c.width, c.height); res(c.toDataURL("image/jpeg", 0.85).split(",")[1]); }; img.src = URL.createObjectURL(f); }); typ = "image/jpeg"; name = name.replace(/\.(heic|png|webp)$/i, ".jpg"); }
+      else { b64 = await new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result.split(",")[1]); r.onerror = rej; r.readAsDataURL(f); }); }
+      const j = await api("upload", { name, typ, daten: b64, von: wer() });
+      if (j.error) throw new Error(j.error);
+      st(`„${j.dokument.titel}" → ${j.dokument.kategorie}${j.dokument.frist ? " · Frist " + fmt(j.dokument.frist) : ""}`);
+    } catch (e) { st("Fehler bei " + f.name + ": " + e.message, true); }
+  }
+  load();
+}
+document.getElementById("f-cam").onchange = (e) => hochladen([...e.target.files]); document.getElementById("f-file").onchange = (e) => hochladen([...e.target.files]);
+document.getElementById("q").oninput = (e) => { Q = e.target.value; clearTimeout(window._qt); window._qt = setTimeout(load, 300); };
+load();
+</script></body></html>"""
 
 class H(http.server.SimpleHTTPRequestHandler):
     extensions_map = {**http.server.SimpleHTTPRequestHandler.extensions_map, ".html": "text/html; charset=utf-8", ".json": "application/json; charset=utf-8", ".webmanifest": "application/manifest+json", ".svg": "image/svg+xml", ".png": "image/png"}
@@ -683,7 +784,7 @@ class H(http.server.SimpleHTTPRequestHandler):
         rel = self._rel()
         if rel is None:
             path = self.path.split("?", 1)[0]
-            if PIN and path in ("/", "/index.html", "/einkauf", "/einkauf/", "/haushalt", "/haushalt/", "/essen", "/essen/", "/familie", "/familie/", "/login"):
+            if PIN and path in ("/", "/index.html", "/einkauf", "/einkauf/", "/haushalt", "/haushalt/", "/essen", "/essen/", "/familie", "/familie/", "/dokumente", "/dokumente/", "/login"):
                 return self._html(LOGIN_PAGE.replace("__MSG__", ""))
             self.send_response(404); self.end_headers(); return
         if rel == "/status":
@@ -711,6 +812,10 @@ class H(http.server.SimpleHTTPRequestHandler):
             return self._html(ESSEN_PAGE)
         if rel in ("/familie", "/familie/"):
             return self._html(FAMILIE_PAGE)
+        if rel in ("/dokumente", "/dokumente/"):
+            return self._html(DOKUMENTE_PAGE)
+        if rel.startswith("/dokumente/"):
+            return self._dokumente_get(rel)
         if rel == "/familie/daten":
             with LOCK:
                 return self._json(self._familie_out())
@@ -841,6 +946,59 @@ class H(http.server.SimpleHTTPRequestHandler):
             except Exception as e:
                 return self._json({"error": f"{type(e).__name__}: {str(e)[:200]}", **self._familie_out()})
         return self._json(out)
+    def _dokumente_out(self):
+        return DOK.export(os.path.join(ROOT, "dokumente.json"))
+    def _dokumente_get(self, rel):
+        q = urllib.parse.parse_qs(self.path.split("?", 1)[1]) if "?" in self.path else {}
+        g = lambda k: (q.get(k) or [""])[0]
+        if rel == "/dokumente/liste":
+            with LOCK:
+                return self._json({"export": self._dokumente_out(), "dokumente": DOK.suchen(g("q") or None, g("kat") or None, g("kind") or None)})
+        if rel == "/dokumente/eins":
+            d = DOK.holen(g("id"))
+            if not d: self.send_response(404); self.end_headers(); return
+            return self._json(d)
+        if rel.startswith("/dokumente/datei/"):
+            r = DOK.datei_lesen(rel.rsplit("/", 1)[-1])
+            if not r: self.send_response(404); self.end_headers(); return
+            daten, name, typ = r
+            self.send_response(200); self.send_header("Content-Type", typ or "application/octet-stream"); self.send_header("Content-Length", str(len(daten)))
+            self.send_header("Content-Disposition", "inline; filename*=UTF-8''" + urllib.parse.quote(name or "dokument")); self.send_header("Cache-Control", "private, max-age=3600"); self.end_headers()
+            self.wfile.write(daten); return
+        self.send_response(404); self.end_headers()
+    def _dokumente(self, rel):
+        n = int(self.headers.get("Content-Length") or 0)
+        if n > 30_000_000:
+            self.send_response(413); self.end_headers(); return
+        try: form = json.loads(self.rfile.read(n).decode("utf-8", "ignore") or "{}")
+        except Exception: form = {}
+        von = (form.get("von") or "Handy").strip()[:20]
+        try:
+            if rel == "/dokumente/upload":
+                import base64 as _b64
+                daten = _b64.b64decode(form.get("daten") or "")
+                if not daten: raise ValueError("Keine Datei")
+                typ = form.get("typ") or "application/octet-stream"
+                if typ not in ("application/pdf", "image/jpeg", "image/png"): raise ValueError("Nur PDF oder Foto (JPEG/PNG)")
+                kinder = tuple(k["name"] for k in FAMILIE.config().get("kinder", [])) or ("Noam", "Ella")
+                d = DOK.hinzufuegen(daten, (form.get("name") or "dokument")[:120], typ, von, kinder)
+                with LOCK: self._dokumente_out()
+                txt = f"{d['titel']} → {d['kategorie']}" + (f" · Frist {_dt_de(d['frist'])}" if d.get("frist") else "") + (f" · {d['betrag']:.2f} €" if d.get("betrag") else "")
+                push_sofort(von, f"{von}: Dokument abgelegt", txt, url="dokumente/")
+                return self._json({"dokument": {k: v for k, v in d.items() if k != "text"}})
+            if rel == "/dokumente/edit":
+                with LOCK:
+                    d = DOK.aktualisieren(form.get("id", ""), form); self._dokumente_out()
+                if not d: raise ValueError("Dokument nicht gefunden")
+                if form.get("status") == "erledigt": push_sofort(von, f"{von}: erledigt", d["titel"], url="dokumente/")
+                return self._json({"dokument": {k: v for k, v in d.items() if k != "text"}})
+            if rel == "/dokumente/del":
+                with LOCK:
+                    ok = DOK.loeschen(form.get("id", "")); self._dokumente_out()
+                return self._json({"ok": ok})
+            self.send_response(404); self.end_headers()
+        except Exception as e:
+            return self._json({"error": f"{type(e).__name__}: {str(e)[:200]}"})
     def _haushalt(self, rel):
         n = int(self.headers.get("Content-Length") or 0)
         if n > 8_000_000:
@@ -888,6 +1046,8 @@ class H(http.server.SimpleHTTPRequestHandler):
             return self._essen(rel0)
         if rel0 and rel0.startswith("/familie/"):
             return self._familie(rel0)
+        if rel0 and rel0.startswith("/dokumente/"):
+            return self._dokumente(rel0)
         if self.path.split("?", 1)[0] == "/login":
             n = int(self.headers.get("Content-Length") or 0)
             pin = urllib.parse.parse_qs(self.rfile.read(min(n, 4096)).decode("utf-8", "ignore")).get("pin", [""])[0]

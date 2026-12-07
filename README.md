@@ -155,3 +155,11 @@ Fahrzeit Franklin ⇄ Gymnasium Gernsheim hin und zurück mit aktueller Verkehrs
 - **Rückblick**: aus den gespeicherten Wochenplänen (4 Wochen) Verteilung Fleisch/Fisch/vegetarisch/Hülsenfrüchte/Gemüse-reich/süß, Wiederholungen, heuristische Lücken (DGE-Richtwerte) und eine KI-Einschätzung mit drei Gerichtsideen (Cache je Woche in `config/essen_rueckblick`). Anzeige im Essen-Tab und auf `/essen/`.
 - **Unbekannte Gerichte** (frei eingetippt) bekommen per KI automatisch eine Zutatenliste und Tags als eigenes Rezept – damit funktionieren 🛒 und der Rückblick auch für Nicht-Standardgerichte.
 - **Autoplan**: sonntags ab `ESSEN_AUTOPLAN_UHR` (17:00) plant der Server die nächste Woche (freie Tage, Lücken aus dem Rückblick fließen in den KI-Vorschlag ein) und schickt einen Push „Essensplan steht ✨" mit Zutaten-Hinweis; `ESSEN_AUTOPLAN=0` schaltet ab, `ESSEN_AUTOPLAN_TAG` (0 = Mo … 6 = So).
+
+## Dokumente
+
+- Tab „Dokumente" auf der Tafel: Anzahl je Kategorie, letzte Dokumente mit Zusammenfassung, offene Fristen und Aufgaben; Fristen der nächsten 7 Tage auch im Heute-Tab.
+- Handy-Seite `/dokumente/`: fotografieren oder PDF/Foto wählen (mehrere auf einmal), Suche über Titel/Absender/Inhalt, Filter je Kategorie, Detailansicht mit Zusammenfassung, Aufgaben, bearbeitbaren Angaben (Titel, Kategorie, Absender, Datum, Frist, Betrag, Kind, Status, Notiz), Originaldatei, gelesenem Text, Löschen.
+- Lesen: PDF-Text per pypdf; Fotos und Scan-PDFs per Mistral OCR (`/v1/ocr`, `MISTRAL_OCR_MODEL`, Standard `mistral-ocr-latest`). Einordnung per KI (llm.py): Titel, Kategorie (Schule & Kita, Steuer, Versicherung, Wohnung & WEG, Verträge & Abos, Auto & Mobilität, Finanzen & Bank, Behörden, Kinder, Sonstiges), Absender, Datum, Frist, Betrag, Kind, Zusammenfassung, Aufgaben, Tags. Ohne KI: Heuristik (Stichwörter, erstes Datum, erster Betrag).
+- Ablage: Metadaten + Volltext in Mongo `dokumente`, Dateien in GridFS `dokumente_dateien` (max. `DOKUMENTE_MAX_MB`, Standard 15); ohne Mongo unter `DOKUMENTE_DIR`. Export `dokumente.json` nach jeder Änderung und alle 30 min.
+- Push: beim Ablegen an die andere Person; Fristen 3 Tage vorher, am Vortag und am Tag selbst (08:00) an alle.

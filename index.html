@@ -183,6 +183,18 @@ body[data-tab="einkauf"] .seite-mobil { display: none; }
 body[data-tab="haushalt"] .seite-haushalt { display: block; }
 body[data-tab="haushalt"] .seite-energie, body[data-tab="haushalt"] .seite-einkauf, body[data-tab="haushalt"] .seite-mobil { display: none; }
 body[data-tab="einkauf"] .seite-haushalt, body[data-tab="mobil"] .seite-haushalt { display: none; }
+.seite-dokumente { display: none; }
+body[data-tab="dokumente"] .seite-dokumente { display: block; }
+body[data-tab="dokumente"] .seite-energie, body[data-tab="dokumente"] .seite-einkauf, body[data-tab="dokumente"] .seite-mobil, body[data-tab="dokumente"] .seite-haushalt, body[data-tab="dokumente"] .seite-essen, body[data-tab="dokumente"] .seite-familie, body[data-tab="dokumente"] .seite-heute { display: none; }
+/* Dokumente */
+.dk { display: grid; grid-template-columns: 1.2fr 1fr; gap: 2.4em; min-height: calc(100vh - 8em); }
+.dk h2 { margin: 0 0 .8em; font-size: .72em; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); font-weight: 600; display: flex; justify-content: space-between; } .dk h2 span { font-weight: 500; letter-spacing: 0; text-transform: none; font-family: var(--mono); }
+.dk .kats { display: flex; flex-wrap: wrap; gap: .4em; margin-bottom: 1.2em; } .dk .kats span { font-size: .85em; padding: .3em .7em; border-radius: 999px; background: var(--soft); color: var(--fg); } .dk .kats span b { font-family: var(--mono); margin-left: .3em; color: var(--muted); }
+.dk .dok { display: grid; grid-template-columns: 2em 1fr auto; gap: .7em; align-items: center; padding: .45em 0; border-bottom: 1px solid var(--line); } .dk .dok .ic { font-size: 1.2em; text-align: center; } .dk .dok .t { font-weight: 700; } .dk .dok .t small { display: block; font-weight: 500; color: var(--muted); font-size: .8em; line-height: 1.4; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 34em; }
+.dk .dok .r { font-family: var(--mono); font-size: .8em; color: var(--muted); text-align: right; white-space: nowrap; } .dk .dok .r b { color: var(--bad); }
+.dk .frist { display: grid; grid-template-columns: 5.2em 1fr auto; gap: .7em; align-items: center; padding: .45em 0; border-bottom: 1px solid var(--line); } .dk .frist b { font-family: var(--mono); color: var(--bad); } .dk .frist.over b { color: #d64545; } .dk .frist .r { font-family: var(--mono); color: var(--muted); font-size: .85em; }
+.dk .aufg { font-size: .9em; padding: .3em 0; border-bottom: 1px solid var(--line); color: var(--fg); } .dk .aufg small { color: var(--muted); }
+.dk .leer { color: var(--muted); font-size: .9em; } .dk .hint { margin-top: 1.2em; color: var(--muted); font-size: .85em; line-height: 1.5; }
 .seite-heute { display: none; }
 body[data-tab="heute"] .seite-heute { display: block; }
 body[data-tab="heute"] .seite-energie, body[data-tab="heute"] .seite-einkauf, body[data-tab="heute"] .seite-mobil, body[data-tab="heute"] .seite-haushalt, body[data-tab="heute"] .seite-essen, body[data-tab="heute"] .seite-familie { display: none; }
@@ -401,6 +413,7 @@ body[data-tab="essen"] .seite-energie, body[data-tab="essen"] .seite-einkauf, bo
   .fz .n small .ort, .fz .st small.s2, .fz .st small.akku { display: none; }
   .fz .n, .fz .st { white-space: nowrap; }
   .pendel a { padding: .25em 0; } .pendel .pz { font-size: 1.25em; }
+  .dk { gap: 1.4em; } .dk .dok { padding: .25em 0; font-size: .92em; } .dk .frist { padding: .25em 0; } .dk .hint { display: none; } .dk .kats { margin-bottom: .6em; } .dk .kats span { font-size: .75em; }
   .hu { gap: .7em; min-height: 0; } .hu .card { padding: .6em .8em; min-height: 6.5em; gap: .2em; font-size: .9em; } .hu .dinner .g { font-size: 1.7em; } .hu .big { font-size: 1.5em; } .hu .offen { padding: .45em .8em; font-size: .82em; }
   .fa { gap: 1.4em; } .fa .tag { padding: .3em 0; } .fa .schule { font-size: .72em; } .fa .spar { padding: .25em 0; gap: .6em; } .fa .spar .s { font-size: .72em; } .fa .sparchart { width: 170px; height: 62px; } .fa .spar .p b { font-size: 1em; } .fa .kind { padding: .15em 0; font-size: .95em; } .fa .termin { padding: .25em 0; } .fa .hint { display: none; } .fa .offen { padding: .5em .8em; margin-bottom: .7em; font-size: .82em; }
   .es .rb .bars { font-size: .72em; } .es .rb .txt { font-size: .74em; margin-top: .4em; }
@@ -446,7 +459,7 @@ body[data-tab="essen"] .seite-energie, body[data-tab="essen"] .seite-einkauf, bo
   .einkauf { grid-template-columns: 1fr; gap: 1.6em; }
   .gruppen { grid-template-columns: 1fr; gap: 0; }
   .liste li { font-size: 1.1em; padding: .6em 0; }
-  .hu { grid-template-columns: 1fr; gap: .7em; min-height: 0; padding-bottom: 5em; } .hu .card { min-height: 0; padding: .8em .9em; } .hu .card.dinner { grid-column: 1 / -1; }
+  .hu { grid-template-columns: 1fr; gap: .7em; min-height: 0; padding-bottom: 5em; } .dk { grid-template-columns: 1fr; gap: 1.4em; min-height: 0; } .dk .hint { display: none; } .hu .card { min-height: 0; padding: .8em .9em; } .hu .card.dinner { grid-column: 1 / -1; }
   .es { grid-template-columns: 1fr; gap: 1.6em; min-height: 0; } .fa { grid-template-columns: 1fr; gap: 1.6em; min-height: 0; } .fa .hint { display: none; } .es .hint { display: none; } .es .tag { grid-template-columns: 3.4em 1fr; }
   .tabs { left: 0; right: 0; bottom: 0; justify-content: center; gap: .5em; padding: .6em max(16px, env(safe-area-inset-right, 0px)) calc(.6em + env(safe-area-inset-bottom, 0px)); background: var(--bg); border-top: 1px solid var(--line); }
   .tabs button { flex: 1 1 22%; min-width: 0; max-width: 12em; padding: .6em .25em; font-size: .72em; letter-spacing: 0; white-space: nowrap; }
@@ -650,6 +663,27 @@ body[data-tab="essen"] .seite-energie, body[data-tab="essen"] .seite-einkauf, bo
   </section>
 </div>
 
+<div class="tafel seite-dokumente">
+  <header>
+    <div><div class="clock" id="clock8">--:--</div><div class="date" id="date8"></div></div>
+    <div class="eyebrow" id="dk-stand"></div>
+  </header>
+  <section class="dk">
+    <div>
+      <h2>Dokumente <span id="dk-anzahl"></span></h2>
+      <div class="kats" id="dk-kats"></div>
+      <div id="dk-letzte"></div>
+    </div>
+    <div>
+      <h2>Fristen</h2>
+      <div id="dk-fristen"></div>
+      <h2 style="margin-top:1.4em">Aufgaben</h2>
+      <div id="dk-aufgaben"></div>
+      <div class="hint">Hochladen, suchen, lesen und bearbeiten auf dem Handy unter …/dokumente/ · Fristen erinnern 3 Tage vorher, am Vortag und am Tag selbst.</div>
+    </div>
+  </section>
+</div>
+
 <div class="tafel seite-heute">
   <header>
     <div><div class="clock" id="clock7">--:--</div><div class="date" id="date7"></div></div>
@@ -680,6 +714,7 @@ body[data-tab="essen"] .seite-energie, body[data-tab="essen"] .seite-einkauf, bo
   <button role="tab" aria-selected="false" data-tab="haushalt">Haushalt</button>
   <button role="tab" aria-selected="false" data-tab="essen">Essen</button>
   <button role="tab" aria-selected="false" data-tab="familie">Familie</button>
+  <button role="tab" aria-selected="false" data-tab="dokumente">Dokumente</button>
 </div>
 
 <script src="einkauf.js"></script>
@@ -1102,8 +1137,8 @@ function render(data) {
 function uhr() {
   const n = new Date();
   const t = n.toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" }), d = n.toLocaleDateString("de-DE", { weekday: "long", day: "numeric", month: "long" });
-  for (const id of ["clock", "clock2", "clock3", "clock4", "clock5", "clock6", "clock7"]) document.getElementById(id).textContent = t;
-  for (const id of ["date", "date2", "date3", "date4", "date5", "date6", "date7"]) document.getElementById(id).textContent = d;
+  for (const id of ["clock", "clock2", "clock3", "clock4", "clock5", "clock6", "clock7", "clock8"]) document.getElementById(id).textContent = t;
+  for (const id of ["date", "date2", "date3", "date4", "date5", "date6", "date7", "date8"]) document.getElementById(id).textContent = d;
 }
 function setTab(name) {
   document.body.dataset.tab = name;
@@ -1111,7 +1146,7 @@ function setTab(name) {
   try { localStorage.setItem("tab", name); } catch (e) {}
 }
 document.querySelectorAll(".tabs button").forEach(b => b.addEventListener("click", () => setTab(b.dataset.tab)));
-(function () { let t = "heute"; try { t = ["#heute", "#einkauf", "#mobil", "#energie", "#haushalt", "#essen", "#familie"].includes(location.hash) ? location.hash.slice(1) : (localStorage.getItem("tab") || "heute"); } catch (e) {} setTab(t); })();
+(function () { let t = "heute"; try { t = ["#heute", "#einkauf", "#mobil", "#energie", "#haushalt", "#essen", "#familie", "#dokumente"].includes(location.hash) ? location.hash.slice(1) : (localStorage.getItem("tab") || "heute"); } catch (e) {} setTab(t); })();
 
 // ---- Mobil ----
 let MOBIL = null;
@@ -1312,6 +1347,26 @@ document.querySelector(".seite-familie").addEventListener("click", async (ev) =>
 });
 async function ladenFamilie() { try { const r = await fetch("familie.json", { cache: "no-store" }); if (r.ok) FA = await r.json(); } catch (e) {} renderFamilie(FA); if (typeof renderHeute === "function") renderHeute(); }
 ladenFamilie(); setInterval(ladenFamilie, 60e3);
+// ---- Dokumente ----
+let DK = null;
+function renderDokumente(K) {
+  const stand = document.getElementById("dk-stand"); if (!K) { stand.textContent = "Noch keine Dokumente"; return; }
+  const esc = (t) => String(t || "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  const fmt = (iso) => iso ? iso.slice(8, 10) + "." + iso.slice(5, 7) + "." : ""; const eur = (v) => Number(v).toLocaleString("de-DE", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " €";
+  const ICON = { "Schule & Kita": "🏫", "Steuer": "🧾", "Versicherung": "🛡️", "Wohnung & WEG": "🏠", "Verträge & Abos": "📝", "Auto & Mobilität": "🚗", "Finanzen & Bank": "🏦", "Behörden": "🏛️", "Kinder": "🧒", "Sonstiges": "📄" };
+  const klein = window.innerHeight < 680;
+  document.getElementById("dk-anzahl").textContent = `${K.anzahl} gesamt`;
+  document.getElementById("dk-kats").innerHTML = (K.kategorien || []).map(k => `<span>${ICON[k.name] || "📄"} ${esc(k.name)}<b>${k.anzahl}</b></span>`).join("") || `<span class="leer">Noch nichts abgelegt</span>`;
+  document.getElementById("dk-letzte").innerHTML = (K.letzte || []).slice(0, klein ? 5 : 8).map(d => `<div class="dok"><div class="ic">${ICON[d.kategorie] || "📄"}</div><div class="t">${esc(d.titel)}<small>${esc(d.absender || d.kategorie || "")}${d.kind ? " · " + esc(d.kind) : ""}${d.zusammenfassung ? " – " + esc(d.zusammenfassung) : ""}</small></div><div class="r">${fmt(d.datum || d.at)}${d.frist && d.status === "offen" ? `<br><b>bis ${fmt(d.frist)}</b>` : ""}${d.betrag ? "<br>" + eur(d.betrag) : ""}</div></div>`).join("") || `<div class="leer">Hochladen auf dem Handy unter …/dokumente/</div>`;
+  const F = (K.fristen || []).slice(0, klein ? 4 : 7);
+  document.getElementById("dk-fristen").innerHTML = F.length ? F.map(f => `<div class="frist ${f.ueberfaellig ? "over" : ""}"><b>${f.ueberfaellig ? "überfällig" : fmt(f.frist)}</b><span>${esc(f.titel)}${f.kind ? " · " + esc(f.kind) : ""}</span><span class="r">${f.betrag ? eur(f.betrag) : ""}</span></div>`).join("") : `<div class="leer">Keine offenen Fristen</div>`;
+  const A = (K.aufgaben || []).slice(0, klein ? 3 : 6);
+  document.getElementById("dk-aufgaben").innerHTML = A.length ? A.map(a => `<div class="aufg">☐ ${esc(a.aufgabe)} <small>· ${esc(a.titel)}</small></div>`).join("") : `<div class="leer">Keine offenen Aufgaben</div>`;
+  const over = (K.fristen || []).filter(f => f.ueberfaellig).length; stand.textContent = over ? `${over} überfällig` : (K.fristen || []).length ? `${K.fristen.length} Fristen offen` : "Alles erledigt";
+}
+async function ladenDokumente() { try { const r = await fetch("dokumente.json", { cache: "no-store" }); if (r.ok) DK = await r.json(); } catch (e) {} renderDokumente(DK); }
+ladenDokumente(); setInterval(ladenDokumente, 60e3);
+
 // ---- Heute (Übersicht über alle Bereiche) ----
 function renderHeute() {
   const $ = (id) => document.getElementById(id); if (!$("hu-dinner")) return;
@@ -1362,7 +1417,8 @@ function renderHeute() {
     $("hu-hh-info").textContent = pct != null ? pct + " %" : ""; }
   else $("hu-hh").innerHTML = `<div class="leer">Noch keine Ausgaben</div>`;
   // Offen
-  const off = FA && FA.offen ? FA.offen.slice(0, 3) : []; const oEl = $("hu-offen"); oEl.hidden = !off.length; oEl.innerHTML = off.map(o => `<div><b>${fmtD(o.datum)}</b> ${esc(o.text)}</div>`).join("");
+  const off = (FA && FA.offen ? FA.offen.slice(0, 3) : []).concat((typeof DK !== "undefined" && DK && DK.fristen ? DK.fristen.filter(f => f.ueberfaellig || (new Date(f.frist) - heute) / 864e5 <= 7).slice(0, 3) : []).map(f => ({ datum: f.frist, text: `📄 ${f.ueberfaellig ? "überfällig: " : "Frist: "}${f.titel}${f.betrag ? " · " + eur(f.betrag) : ""}` })));
+  const oEl = $("hu-offen"); oEl.hidden = !off.length; oEl.innerHTML = off.map(o => `<div><b>${fmtD(o.datum)}</b> ${esc(o.text)}</div>`).join("");
 }
 document.querySelectorAll(".hu .card.tap").forEach(c => c.addEventListener("click", () => setTab(c.dataset.go)));
 document.getElementById("hu-dinner").addEventListener("click", () => {

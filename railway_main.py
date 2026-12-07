@@ -93,6 +93,16 @@ def familie_loop():
             print("familie:", e, flush=True)
         time.sleep(600)
 threading.Thread(target=familie_loop, daemon=True).start()
+
+def dokumente_loop():
+    while True:
+        try:
+            r = subprocess.run([sys.executable, os.path.join(HERE, "dokumente.py"), os.path.join(WWW, "dokumente.json")], capture_output=True, text=True, timeout=120, env=os.environ)
+            if r.returncode != 0: print("dokumente:", r.stderr[-300:], flush=True)
+        except Exception as e:
+            print("dokumente:", e, flush=True)
+        time.sleep(1800)
+threading.Thread(target=dokumente_loop, daemon=True).start()
 threading.Thread(target=mobil_loop, daemon=True).start()
 os.environ.setdefault("TAFEL_PORT", os.environ.get("PORT", "8787"))
 os.environ["TAFEL_ROOT"] = WWW
