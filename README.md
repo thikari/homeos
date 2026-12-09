@@ -163,3 +163,9 @@ Fahrzeit Franklin ⇄ Gymnasium Gernsheim hin und zurück mit aktueller Verkehrs
 - Lesen: PDF-Text per pypdf; Fotos und Scan-PDFs per Mistral OCR (`/v1/ocr`, `MISTRAL_OCR_MODEL`, Standard `mistral-ocr-latest`). Einordnung per KI (llm.py): Titel, Kategorie (Schule & Kita, Steuer, Versicherung, Wohnung & WEG, Verträge & Abos, Auto & Mobilität, Finanzen & Bank, Behörden, Kinder, Sonstiges), Absender, Datum, Frist, Betrag, Kind, Zusammenfassung, Aufgaben, Tags. Ohne KI: Heuristik (Stichwörter, erstes Datum, erster Betrag).
 - Ablage: Metadaten + Volltext in Mongo `dokumente`, Dateien in GridFS `dokumente_dateien` (max. `DOKUMENTE_MAX_MB`, Standard 15); ohne Mongo unter `DOKUMENTE_DIR`. Export `dokumente.json` nach jeder Änderung und alle 30 min.
 - Push: beim Ablegen an die andere Person; Fristen 3 Tage vorher, am Vortag und am Tag selbst (08:00) an alle.
+
+## Listen (gemeinsame Listen mit Teilen-Link)
+
+- Handy-Seite `/listen/`: beliebig viele Listen (🛒 Einkauf, ☑️ To-do, 🧳 Packen, 📋 Sonstiges), Punkte hinzufügen (mehrere mit Komma), abhaken, erledigte entfernen, umbenennen, löschen.
+- **Teilen-Link** `/l/<token>` je Liste: ohne homeOS-Login nutzbar (nur wer den Link hat), eigene Seite mit Name-Feld, hinzufügen und abhaken; „Link teilen" (Share-Sheet/Zwischenablage) und WhatsApp-Knopf. Änderungen von außen → Push an die Familie („Oma: Einkauf für Mama – ✓ Milch").
+- Tafel: Block „Weitere Listen" im Einkauf-Tab und Zeile je Liste in der Heute-Einkaufskarte. Speicher Mongo `listen` (Token im Dokument), sonst `listen_state.json`; Export `listen.json`.

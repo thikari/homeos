@@ -94,6 +94,16 @@ def familie_loop():
         time.sleep(600)
 threading.Thread(target=familie_loop, daemon=True).start()
 
+def listen_loop():
+    while True:
+        try:
+            r = subprocess.run([sys.executable, os.path.join(HERE, "listen.py"), os.path.join(WWW, "listen.json")], capture_output=True, text=True, timeout=60, env=os.environ)
+            if r.returncode != 0: print("listen:", r.stderr[-300:], flush=True)
+        except Exception as e:
+            print("listen:", e, flush=True)
+        time.sleep(900)
+threading.Thread(target=listen_loop, daemon=True).start()
+
 def dokumente_loop():
     while True:
         try:

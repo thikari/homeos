@@ -183,6 +183,7 @@ body[data-tab="einkauf"] .seite-mobil { display: none; }
 body[data-tab="haushalt"] .seite-haushalt { display: block; }
 body[data-tab="haushalt"] .seite-energie, body[data-tab="haushalt"] .seite-einkauf, body[data-tab="haushalt"] .seite-mobil { display: none; }
 body[data-tab="einkauf"] .seite-haushalt, body[data-tab="mobil"] .seite-haushalt { display: none; }
+.einkauf .listen .l { display: grid; grid-template-columns: 1.6em 1fr auto; gap: .6em; align-items: baseline; padding: .4em 0; border-bottom: 1px solid var(--line); } .einkauf .listen .l b { font-weight: 700; } .einkauf .listen .l small { display: block; color: var(--muted); font-size: .8em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .einkauf .listen .l .z { font-family: var(--mono); color: var(--muted); } .einkauf .listen .l .z.n { color: var(--bad); font-weight: 700; }
 .seite-dokumente { display: none; }
 body[data-tab="dokumente"] .seite-dokumente { display: block; }
 body[data-tab="dokumente"] .seite-energie, body[data-tab="dokumente"] .seite-einkauf, body[data-tab="dokumente"] .seite-mobil, body[data-tab="dokumente"] .seite-haushalt, body[data-tab="dokumente"] .seite-essen, body[data-tab="dokumente"] .seite-familie, body[data-tab="dokumente"] .seite-heute { display: none; }
@@ -564,6 +565,8 @@ body[data-tab="essen"] .seite-energie, body[data-tab="essen"] .seite-einkauf, bo
     <div>
       <h2>Angebote diese Woche <span>PLZ 68309</span></h2>
       <div class="angebote" id="angebote"><span class="hinweis">Angebote erscheinen, sobald Artikel auf der Liste stehen.</span></div>
+      <h2 style="margin-top:1.4em">Weitere Listen <span><a href="listen/" style="color:inherit">…/listen/</a></span></h2>
+      <div class="listen" id="ek-listen"><span class="hinweis">Gemeinsame Listen (z. B. Einkauf für Oma, Packliste) auf dem Handy unter …/listen/ anlegen und per Link teilen.</span></div>
     </div>
   </section>
   <footer><span></span><span></span></footer>
@@ -1366,6 +1369,17 @@ function renderDokumente(K) {
 }
 async function ladenDokumente() { try { const r = await fetch("dokumente.json", { cache: "no-store" }); if (r.ok) DK = await r.json(); } catch (e) {} renderDokumente(DK); }
 ladenDokumente(); setInterval(ladenDokumente, 60e3);
+// ---- Weitere Listen (listen.json) ----
+let LI = null;
+function renderListen() {
+  const el = document.getElementById("ek-listen"); if (!el || !LI) return;
+  const esc = (t) => String(t || "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  const L = (LI.listen || []).slice(0, window.innerHeight < 680 ? 3 : 6);
+  if (L.length) el.innerHTML = L.map(l => `<div class="l"><span>${l.icon}</span><div><b>${esc(l.name)}</b><small>${l.punkte.length ? esc(l.punkte.join(" · ")) : "alles erledigt"}</small></div><span class="z ${l.offen ? "n" : ""}">${l.offen}</span></div>`).join("");
+}
+async function ladenListen() { try { const r = await fetch("listen.json", { cache: "no-store" }); if (r.ok) LI = await r.json(); } catch (e) {} renderListen(); }
+ladenListen(); setInterval(ladenListen, 30e3);
+
 
 // ---- Heute (Übersicht über alle Bereiche) ----
 function renderHeute() {
@@ -1410,7 +1424,9 @@ function renderHeute() {
   // Einkauf
   if (EINKAUF) { const items = (EINKAUF.items || []).filter(i => !i.done); const ue = EINKAUF.uebernahme || {}; const wer = [...new Set(Object.values(ue).map(u => u && u.wer).filter(Boolean))];
     $("hu-ek").innerHTML = items.length ? `<div class="big">${items.length}<small>${items.length === 1 ? "Artikel" : "Artikel"}</small></div><div class="muted">${esc(items.slice(0, 6).map(i => i.name).join(" · "))}${items.length > 6 ? " …" : ""}</div>` : `<div class="leer">Liste ist leer</div>`;
-    $("hu-ek-info").textContent = wer.length ? wer.join(" & ") + " kauft ein" : ""; }
+    $("hu-ek-info").textContent = wer.length ? wer.join(" & ") + " kauft ein" : "";
+    const LL = (typeof LI !== "undefined" && LI && LI.listen ? LI.listen : []).filter(l => l.offen).slice(0, 3);
+    if (LL.length) $("hu-ek").insertAdjacentHTML("beforeend", LL.map(l => `<div class="row"><span>${l.icon} ${esc(l.name)}</span><span class="r">${l.offen} offen</span></div>`).join("")); }
   // Haushalt
   if (typeof HH !== "undefined" && HH && HH.monat) { const m = HH.monat, pct = HH.budget ? Math.round(m.eur / HH.budget * 100) : null;
     $("hu-hh").innerHTML = `<div class="big">${eur(m.eur)}<small>von ${eur(HH.budget)}</small></div><div class="row"><span>Soll bis heute</span><span class="r ${m.soll_bis_heute != null && m.eur > m.soll_bis_heute ? "bad" : "good"}">${m.soll_bis_heute != null ? eur(m.soll_bis_heute) : "–"}</span></div>${m.prognose != null ? `<div class="row"><span>Prognose Monat</span><span class="r ${m.prognose > HH.budget ? "bad" : ""}">${eur(m.prognose)}</span></div>` : ""}`;

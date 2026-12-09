@@ -18,6 +18,7 @@ _hh = importlib.util.spec_from_file_location("haushalt", os.path.join(HERE, "hau
 _es = importlib.util.spec_from_file_location("essen", os.path.join(HERE, "essen.py")); ESSEN = importlib.util.module_from_spec(_es); _es.loader.exec_module(ESSEN)
 _fa = importlib.util.spec_from_file_location("familie", os.path.join(HERE, "familie.py")); FAMILIE = importlib.util.module_from_spec(_fa); _fa.loader.exec_module(FAMILIE)
 _dk = importlib.util.spec_from_file_location("dokumente", os.path.join(HERE, "dokumente.py")); DOK = importlib.util.module_from_spec(_dk); _dk.loader.exec_module(DOK)
+_ls = importlib.util.spec_from_file_location("listen", os.path.join(HERE, "listen.py")); LISTEN = importlib.util.module_from_spec(_ls); _ls.loader.exec_module(LISTEN)
 _wp = importlib.util.spec_from_file_location("webpush", os.path.join(HERE, "webpush.py")); WEBPUSH = importlib.util.module_from_spec(_wp); _wp.loader.exec_module(WEBPUSH)
 LOCK = threading.Lock()
 
@@ -743,6 +744,102 @@ document.getElementById("f-cam").onchange = (e) => hochladen([...e.target.files]
 document.getElementById("q").oninput = (e) => { Q = e.target.value; clearTimeout(window._qt); window._qt = setTimeout(load, 300); };
 load();
 </script></body></html>"""
+LISTEN_CSS = r"""
+:root{--fg:#0f2a4a;--muted:#5f7691;--line:#d9e3ee;--soft:#edf3f9;--good:#16a35a;--bad:#2a6fdb;--rot:#d64545;--mono:ui-monospace,Menlo,monospace}
+body{margin:0;font-family:-apple-system,"Manrope",system-ui,sans-serif;color:var(--fg);background:#fff;padding:env(safe-area-inset-top) 16px 48px}
+h1{font-size:1.1rem;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin:1.2rem 0 .6rem;display:flex;justify-content:space-between;align-items:center}h1 span{font-family:var(--mono);font-size:.8rem;letter-spacing:0;text-transform:none}
+.add{display:flex;gap:.4rem;margin:.6rem 0 1rem}.add input{flex:1;font:inherit;font-size:1.05rem;padding:.75rem .9rem;border:1.5px solid var(--line);border-radius:14px;min-width:0}.add button{font:inherit;font-weight:700;font-size:1.3rem;width:3.2rem;border:0;border-radius:14px;background:var(--fg);color:#fff}
+ul{list-style:none;margin:0;padding:0}li{display:grid;grid-template-columns:2rem 1fr auto;gap:.6rem;align-items:center;padding:.55rem 0;border-bottom:1px solid var(--line);font-size:1.1rem}
+li i{width:1.5rem;height:1.5rem;border:2px solid var(--line);border-radius:7px;display:block;cursor:pointer}li.done i{background:var(--good);border-color:var(--good);position:relative}li.done i::after{content:"";position:absolute;left:.42rem;top:.12rem;width:.35rem;height:.75rem;border:solid #fff;border-width:0 3px 3px 0;transform:rotate(45deg)}
+li.done .t{color:var(--muted);text-decoration:line-through}li .t small{display:block;font-size:.72rem;color:var(--muted);text-decoration:none}li button{border:0;background:none;color:var(--muted);font-size:1.1rem;padding:.2rem .4rem}
+h2{font-size:.72rem;letter-spacing:.14em;text-transform:uppercase;color:var(--bad);margin:1.4rem 0 .5rem;display:flex;justify-content:space-between}h2 button{font:inherit;font-size:.75rem;letter-spacing:0;text-transform:none;border:0;background:none;color:var(--muted)}
+.st{color:var(--muted);font-size:.9rem;min-height:1.2rem;margin:.3rem 0}.hint{color:var(--muted);font-size:.85rem;line-height:1.5}
+.listen li{grid-template-columns:2.2rem 1fr auto;cursor:pointer}.listen .ic{font-size:1.3rem;text-align:center}.listen .n{font-weight:700}.listen .n small{font-weight:500}.listen .z{font-family:var(--mono);color:var(--muted);font-size:.85rem}
+.btns{display:flex;gap:.5rem;margin:.8rem 0;flex-wrap:wrap}.btns button,.btns a{flex:1;text-align:center;font:inherit;font-weight:700;font-size:.9rem;padding:.7rem .5rem;border:1.5px solid var(--line);border-radius:14px;background:#fff;color:var(--fg);text-decoration:none}.btns .p{background:var(--fg);color:#fff;border-color:var(--fg)}.btns .del{color:var(--rot)}
+.top{display:flex;align-items:center;gap:.6rem;margin:1rem 0 .4rem}.top button{font:inherit;font-weight:700;padding:.45rem .8rem;border:1.5px solid var(--line);border-radius:999px;background:#fff}.top h1{margin:0;flex:1}
+form.neu{display:grid;grid-template-columns:1fr auto auto;gap:.4rem;margin:.6rem 0 1rem}form.neu input,form.neu select{font:inherit;font-size:1rem;padding:.65rem .8rem;border:1.5px solid var(--line);border-radius:12px;min-width:0}form.neu button{font:inherit;font-weight:700;padding:.65rem .9rem;border:0;border-radius:12px;background:var(--good);color:#fff}
+"""
+
+LISTEN_PAGE = r"""<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Listen"><title>homeOS · Listen</title>
+<link rel="icon" type="image/svg+xml" href="../icon.svg"><link rel="apple-touch-icon" href="../icon-180.png"><link rel="manifest" href="../manifest.webmanifest">
+<style>__CSS__</style></head><body>
+<div id="uebersicht">
+<h1>Listen <span id="ich"></span></h1>
+<form class="neu" id="neu"><input id="n-name" placeholder="Neue Liste, z. B. Einkauf für Mama" required><select id="n-typ"><option value="einkauf">🛒 Einkauf</option><option value="todo">☑️ To-do</option><option value="pack">🧳 Packen</option><option value="sonst">📋 Sonstiges</option></select><button>＋</button></form>
+<ul class="listen" id="listen"></ul>
+<p class="hint">Jede Liste hat einen Teilen-Link: wer ihn hat, kann die Liste ohne Anmeldung öffnen, Punkte ergänzen und abhaken – z. B. Oma per WhatsApp schicken. Änderungen von außen kommen als Push.</p>
+</div>
+<div id="detail" hidden></div>
+<div class="st" id="st"></div>
+<script>
+const base = location.pathname.replace(/\/listen\/?$/, "");
+let D = null, L = null;
+const wer = () => { try { return localStorage.getItem("ek-wer") || "Handy"; } catch(e) { return "Handy"; } };
+document.getElementById("ich").textContent = wer();
+const st = (t) => document.getElementById("st").textContent = t || "";
+const esc = (t) => String(t || "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+async function api(path, body) { try { const r = await fetch(base + "/listen/" + path, body ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...body, von: wer() }) } : { cache: "no-store" }); if (!r.ok) throw new Error("Server antwortet mit " + r.status); const j = await r.json(); if (j.error) st("Fehler: " + j.error); return j; } catch (e) { st("Nicht gespeichert – " + e.message); return null; } }
+async function load() { const j = await api("daten"); if (!j) return; D = j; if (L) { L = (D.listen || []).find(x => x.id === L.id) || null; } L ? renderDetail() : renderListen(); }
+function renderListen() {
+  document.getElementById("uebersicht").hidden = false; document.getElementById("detail").hidden = true;
+  document.getElementById("listen").innerHTML = (D.listen || []).map(l => { const offen = l.items.filter(i => !i.done).length; return `<li data-id="${l.id}"><span class="ic">${l.icon}</span><div class="n">${esc(l.name)}<small>${offen ? offen + " offen" : "alles erledigt"}${l.geaendert ? " · " + l.geaendert.slice(8, 10) + "." + l.geaendert.slice(5, 7) + ". " + l.geaendert.slice(11, 16) : ""}</small></div><span class="z">${offen}</span></li>`; }).join("") || `<li class="hint">Noch keine Liste – oben anlegen.</li>`;
+  document.querySelectorAll("#listen li[data-id]").forEach(li => li.onclick = () => { L = D.listen.find(x => x.id === li.dataset.id); renderDetail(); });
+}
+function renderDetail() {
+  document.getElementById("uebersicht").hidden = true; const el = document.getElementById("detail"); el.hidden = false;
+  const link = location.origin + "/l/" + L.token; const offen = L.items.filter(i => !i.done), done = L.items.filter(i => i.done);
+  const row = (i) => `<li class="${i.done ? "done" : ""}" data-i="${i.id}"><i></i><div class="t">${esc(i.text)}<small>${esc(i.von || "")}${i.done && i.done_von ? " · ✓ " + esc(i.done_von) : ""}</small></div><button data-del="${i.id}">✕</button></li>`;
+  el.innerHTML = `<div class="top"><button id="zurueck">‹</button><h1>${L.icon} ${esc(L.name)} <span>${offen.length} offen</span></h1></div>
+    <div class="add"><input id="add" placeholder="Hinzufügen … (mehrere mit Komma)" enterkeyhint="done" autocomplete="off"><button id="addb">＋</button></div>
+    <ul id="items">${offen.map(row).join("")}</ul>
+    ${done.length ? `<h2>Erledigt <button id="clear">entfernen</button></h2><ul id="done">${done.map(row).join("")}</ul>` : ""}
+    <div class="btns"><button class="p" id="teilen">🔗 Link teilen</button><a href="https://wa.me/?text=${encodeURIComponent(L.name + ": " + link)}" target="_blank">WhatsApp</a></div>
+    <p class="hint">Teilen-Link: <span style="font-family:var(--mono);word-break:break-all">${link}</span></p>
+    <div class="btns"><button id="umbenennen">Umbenennen</button><button class="del" id="loeschen">Liste löschen</button></div>`;
+  document.getElementById("zurueck").onclick = () => { L = null; renderListen(); };
+  const add = async () => { const t = document.getElementById("add").value.trim(); if (!t) return; document.getElementById("add").value = ""; const j = await api("add", { id: L.id, text: t }); if (j) { D = j; L = D.listen.find(x => x.id === L.id); renderDetail(); document.getElementById("add").focus(); } };
+  document.getElementById("addb").onclick = add; document.getElementById("add").onkeydown = (e) => { if (e.key === "Enter") { e.preventDefault(); add(); } };
+  el.querySelectorAll("li i").forEach(i => i.onclick = async () => { const li = i.closest("li"); const it = L.items.find(x => x.id === li.dataset.i); const j = await api("toggle", { id: L.id, item: it.id, done: !it.done }); if (j) { D = j; L = D.listen.find(x => x.id === L.id); renderDetail(); } });
+  el.querySelectorAll("button[data-del]").forEach(b => b.onclick = async () => { const j = await api("item/del", { id: L.id, item: b.dataset.del }); if (j) { D = j; L = D.listen.find(x => x.id === L.id); renderDetail(); } });
+  const cl = document.getElementById("clear"); if (cl) cl.onclick = async () => { const j = await api("clear", { id: L.id }); if (j) { D = j; L = D.listen.find(x => x.id === L.id); renderDetail(); } };
+  document.getElementById("teilen").onclick = async () => { try { if (navigator.share) await navigator.share({ title: L.name, text: "Unsere Liste „" + L.name + "“", url: link }); else { await navigator.clipboard.writeText(link); st("Link kopiert."); } } catch (e) {} };
+  document.getElementById("umbenennen").onclick = async () => { const n = prompt("Neuer Name", L.name); if (!n) return; const j = await api("edit", { id: L.id, name: n }); if (j) { D = j; L = D.listen.find(x => x.id === L.id); renderDetail(); } };
+  document.getElementById("loeschen").onclick = async () => { if (!confirm("Liste „" + L.name + "“ löschen?")) return; const j = await api("del", { id: L.id }); if (j) { D = j; L = null; renderListen(); } };
+}
+document.getElementById("neu").onsubmit = async (e) => { e.preventDefault(); const j = await api("neu", { name: document.getElementById("n-name").value, typ: document.getElementById("n-typ").value }); if (j) { D = j; document.getElementById("n-name").value = ""; L = D.listen.find(x => x.id === j.neu_id) || null; L ? renderDetail() : renderListen(); } };
+load(); setInterval(load, 20000);
+</script></body></html>""".replace("__CSS__", LISTEN_CSS)
+
+LISTE_OEFFENTLICH_PAGE = r"""<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Liste</title>
+<meta name="robots" content="noindex"><link rel="icon" type="image/svg+xml" href="/icon.svg">
+<style>__CSS__ body{padding-top:.5rem}.name{margin:.8rem 0 .2rem;font-size:.95rem;color:var(--muted)}.name input{font:inherit;font-size:1rem;padding:.5rem .7rem;border:1.5px solid var(--line);border-radius:10px;width:10rem}</style></head><body>
+<h1 id="titel">Liste</h1>
+<div class="name">Ich bin: <input id="name" placeholder="Name"></div>
+<div class="add"><input id="add" placeholder="Hinzufügen …" enterkeyhint="done" autocomplete="off"><button id="addb">＋</button></div>
+<ul id="items"></ul>
+<div id="donewrap"></div>
+<div class="st" id="st"></div>
+<p class="hint">Gemeinsame Liste aus homeOS. Abhaken oder hinzufügen – die Familie sieht es sofort.</p>
+<script>
+const token = location.pathname.split("/l/")[1].split("/")[0]; let L = null;
+const esc = (t) => String(t || "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const st = (t) => document.getElementById("st").textContent = t || "";
+const nameEl = document.getElementById("name"); try { nameEl.value = localStorage.getItem("liste_name") || ""; } catch (e) {} nameEl.onchange = () => { try { localStorage.setItem("liste_name", nameEl.value.trim()); } catch (e) {} };
+const wer = () => nameEl.value.trim() || "Gast";
+async function api(path, body) { try { const r = await fetch("/l/" + token + "/" + path, body ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...body, von: wer() }) } : { cache: "no-store" }); if (!r.ok) throw new Error(r.status === 404 ? "Liste nicht gefunden" : "Server antwortet mit " + r.status); return r.json(); } catch (e) { st(e.message); return null; } }
+function render() {
+  document.getElementById("titel").innerHTML = `${L.icon} ${esc(L.name)} <span>${L.items.filter(i => !i.done).length} offen</span>`; document.title = L.name;
+  const row = (i) => `<li class="${i.done ? "done" : ""}" data-i="${i.id}"><i></i><div class="t">${esc(i.text)}<small>${esc(i.von || "")}${i.done && i.done_von ? " · ✓ " + esc(i.done_von) : ""}</small></div><span></span></li>`;
+  document.getElementById("items").innerHTML = L.items.filter(i => !i.done).map(row).join("") || `<li class="hint">Nichts offen.</li>`;
+  const d = L.items.filter(i => i.done); document.getElementById("donewrap").innerHTML = d.length ? `<h2>Erledigt</h2><ul>${d.map(row).join("")}</ul>` : "";
+  document.querySelectorAll("li i").forEach(i => i.onclick = async () => { const it = L.items.find(x => x.id === i.closest("li").dataset.i); const j = await api("toggle", { item: it.id, done: !it.done }); if (j) { L = j; render(); } });
+}
+async function load() { const j = await api("daten"); if (j) { L = j; render(); } }
+const add = async () => { const t = document.getElementById("add").value.trim(); if (!t) return; document.getElementById("add").value = ""; const j = await api("add", { text: t }); if (j) { L = j; render(); } };
+document.getElementById("addb").onclick = add; document.getElementById("add").onkeydown = (e) => { if (e.key === "Enter") { e.preventDefault(); add(); } };
+load(); setInterval(load, 15000);
+</script></body></html>""".replace("__CSS__", LISTEN_CSS)
 
 class H(http.server.SimpleHTTPRequestHandler):
     extensions_map = {**http.server.SimpleHTTPRequestHandler.extensions_map, ".html": "text/html; charset=utf-8", ".json": "application/json; charset=utf-8", ".webmanifest": "application/manifest+json", ".svg": "image/svg+xml", ".png": "image/png"}
@@ -781,10 +878,15 @@ class H(http.server.SimpleHTTPRequestHandler):
             self.send_header(k, v)
         self.send_header("Content-Type", "text/html; charset=utf-8"); self.send_header("Content-Length", str(len(b))); self.end_headers(); self.wfile.write(b)
     def do_GET(self):
+        path0 = self.path.split("?", 1)[0]
+        if path0.startswith("/l/"):
+            return self._liste_oeffentlich(path0)
+        if path0 in ("/icon.svg", "/icon-180.png", "/icon-192.png", "/icon-512.png"):
+            self.path = "/" + TOKEN + path0
         rel = self._rel()
         if rel is None:
             path = self.path.split("?", 1)[0]
-            if PIN and path in ("/", "/index.html", "/einkauf", "/einkauf/", "/haushalt", "/haushalt/", "/essen", "/essen/", "/familie", "/familie/", "/dokumente", "/dokumente/", "/login"):
+            if PIN and path in ("/", "/index.html", "/einkauf", "/einkauf/", "/haushalt", "/haushalt/", "/essen", "/essen/", "/familie", "/familie/", "/dokumente", "/dokumente/", "/listen", "/listen/", "/login"):
                 return self._html(LOGIN_PAGE.replace("__MSG__", ""))
             self.send_response(404); self.end_headers(); return
         if rel == "/status":
@@ -814,6 +916,11 @@ class H(http.server.SimpleHTTPRequestHandler):
             return self._html(FAMILIE_PAGE)
         if rel in ("/dokumente", "/dokumente/"):
             return self._html(DOKUMENTE_PAGE)
+        if rel in ("/listen", "/listen/"):
+            return self._html(LISTEN_PAGE)
+        if rel == "/listen/daten":
+            with LOCK:
+                return self._json(self._listen_out())
         if rel.startswith("/dokumente/"):
             return self._dokumente_get(rel)
         if rel == "/familie/daten":
@@ -999,6 +1106,69 @@ class H(http.server.SimpleHTTPRequestHandler):
             self.send_response(404); self.end_headers()
         except Exception as e:
             return self._json({"error": f"{type(e).__name__}: {str(e)[:200]}"})
+    def _listen_out(self, neu_id=None):
+        out = {"listen": [{**l, "icon": LISTEN.TYPEN.get(l["typ"], "📋")} for l in LISTEN.alle()]}
+        if neu_id: out["neu_id"] = neu_id
+        try: LISTEN.export(os.path.join(ROOT, "listen.json"))
+        except Exception as e: print("listen export:", e, flush=True)
+        return out
+    def _listen(self, rel):
+        n = int(self.headers.get("Content-Length") or 0)
+        if n > 200_000:
+            self.send_response(413); self.end_headers(); return
+        try: form = json.loads(self.rfile.read(n).decode("utf-8", "ignore") or "{}")
+        except Exception: form = {}
+        von = (form.get("von") or "Handy").strip()[:20]
+        with LOCK:
+            try:
+                if rel == "/listen/neu":
+                    l = LISTEN.neu(form.get("name"), form.get("typ"), von); return self._json(self._listen_out(l["id"]))
+                l = LISTEN.holen(form.get("id"))
+                if not l: raise ValueError("Liste nicht gefunden")
+                if rel == "/listen/add":
+                    neu = LISTEN.hinzufuegen(l, form.get("text", ""), von)
+                    if neu: push_sofort(von, f"{von}: {l['name']}", "dazu: " + ", ".join(i["text"] for i in neu), url="listen/")
+                elif rel == "/listen/toggle": LISTEN.abhaken(l, form.get("item"), form.get("done", True), von)
+                elif rel == "/listen/item/del": LISTEN.punkt_loeschen(l, form.get("item"))
+                elif rel == "/listen/clear": LISTEN.erledigte_entfernen(l)
+                elif rel == "/listen/edit": LISTEN.umbenennen(l["id"], form.get("name"), form.get("typ"), form.get("archiviert"))
+                elif rel == "/listen/del": LISTEN.loeschen(l["id"])
+                else:
+                    self.send_response(404); self.end_headers(); return
+                return self._json(self._listen_out())
+            except Exception as e:
+                return self._json({"error": f"{type(e).__name__}: {str(e)[:200]}", **self._listen_out()})
+    def _liste_oeffentlich(self, path, post=False):
+        """Teilen-Link /l/<token>[/daten|/add|/toggle] – ohne Login, nur mit dem geheimen Listen-Token."""
+        teile = path.split("/"); token = teile[2] if len(teile) > 2 else ""; aktion = teile[3] if len(teile) > 3 else ""
+        if not re.match(r"^[A-Za-z0-9_-]{16,40}$", token):
+            self.send_response(404); self.end_headers(); return
+        l = LISTEN.holen(token=token)
+        if not l or l.get("archiviert"):
+            if not aktion and not post: return self._html("<!doctype html><meta charset=utf-8><title>Liste</title><p style='font-family:system-ui;padding:2em'>Diese Liste gibt es nicht (mehr).</p>")
+            self.send_response(404); self.end_headers(); return
+        if not post:
+            if aktion == "daten": return self._json(LISTEN.oeffentlich(l))
+            if aktion == "": return self._html(LISTE_OEFFENTLICH_PAGE)
+            self.send_response(404); self.end_headers(); return
+        n = int(self.headers.get("Content-Length") or 0)
+        if n > 20_000:
+            self.send_response(413); self.end_headers(); return
+        try: form = json.loads(self.rfile.read(n).decode("utf-8", "ignore") or "{}")
+        except Exception: form = {}
+        von = re.sub(r"[<>]", "", (form.get("von") or "Gast").strip())[:20] or "Gast"
+        with LOCK:
+            if aktion == "add":
+                neu = LISTEN.hinzufuegen(l, form.get("text", ""), von)
+                if neu: push_sofort(None, f"{von}: {l['name']}", "dazu: " + ", ".join(i["text"] for i in neu), url="listen/")
+            elif aktion == "toggle":
+                i = LISTEN.abhaken(l, form.get("item"), form.get("done", True), von)
+                if i and i["done"]: push_sofort(None, f"{von}: {l['name']}", "✓ " + i["text"], url="listen/")
+            else:
+                self.send_response(404); self.end_headers(); return
+            try: LISTEN.export(os.path.join(ROOT, "listen.json"))
+            except Exception: pass
+        return self._json(LISTEN.oeffentlich(l))
     def _haushalt(self, rel):
         n = int(self.headers.get("Content-Length") or 0)
         if n > 8_000_000:
@@ -1039,6 +1209,9 @@ class H(http.server.SimpleHTTPRequestHandler):
                 return self._json({"ok": bool(n)})
         self.send_response(404); self.end_headers()
     def do_POST(self):
+        path0 = self.path.split("?", 1)[0]
+        if path0.startswith("/l/"):
+            return self._liste_oeffentlich(path0, post=True)
         rel0 = self._rel()
         if rel0 and rel0.startswith("/haushalt/"):
             return self._haushalt(rel0)
@@ -1048,6 +1221,8 @@ class H(http.server.SimpleHTTPRequestHandler):
             return self._familie(rel0)
         if rel0 and rel0.startswith("/dokumente/"):
             return self._dokumente(rel0)
+        if rel0 and rel0.startswith("/listen/"):
+            return self._listen(rel0)
         if self.path.split("?", 1)[0] == "/login":
             n = int(self.headers.get("Content-Length") or 0)
             pin = urllib.parse.parse_qs(self.rfile.read(min(n, 4096)).decode("utf-8", "ignore")).get("pin", [""])[0]
